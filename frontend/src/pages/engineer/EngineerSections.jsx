@@ -348,6 +348,8 @@ export function TasksAndCrew({ data, open }) {
   const hasActiveMainProject = data.assignedProjects.some(engineerPolicy.isProjectActive);
   const projectRefs = [...new Set(data.tasks.map((t) => deriveDisplayRef("PR", t.projectId)))];
   const term = query.trim().toLowerCase();
+  // "Your scope" repeats itself when every task has the same one, so the column shows only when they differ.
+  const mixedScope = new Set(data.tasks.map((t) => t.scopeRole)).size > 1;
 
   const filteredTasks = data.tasks.filter((task) => {
     const pRef = deriveDisplayRef("PR", task.projectId);
@@ -435,12 +437,12 @@ export function TasksAndCrew({ data, open }) {
               </div>
             </div>
             <DataTable
-              headers={["Task", "Project", "Your scope", "Assigned crew", "Deadline", "Status"]}
+              headers={["Task", "Project", ...(mixedScope ? ["Your scope"] : []), "Assigned crew", "Deadline", "Status"]}
               rowKeys={filteredTasks.map((task) => task.id)}
               rows={filteredTasks.map((task) => [
                 <><OpenLink onClick={() => open("tasks", task.id)}>{task.name}</OpenLink><small>{task.displayRef}</small></>,
                 <>{projectLabel(data.assignedProjects, data.taskContextProjects, task.projectId)}<small>{deriveDisplayRef("PR", task.projectId)}</small></>,
-                <Badge>{task.scopeRole}</Badge>,
+                ...(mixedScope ? [<Badge>{task.scopeRole}</Badge>] : []),
                 task.assignedWorkers?.length ? task.assignedWorkers.map((w) => w.name).join(", ") : "Unassigned",
                 <DueDate value={task.deadlineDate} done={task.status === "Completed"} />,
                 <Badge>{task.status}</Badge>,

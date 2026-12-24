@@ -65,19 +65,6 @@
   pointer-events: none;
 }
 
-.wk-overdue-tag {
-  display: inline-flex;
-  align-items: center;
-  margin-inline-start: 6px;
-  padding: 2px 8px;
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-xs);
-  background: var(--danger-bg);
-  color: var(--danger-text);
-  font-size: max(11px, var(--text-min, 0px));
-  font-weight: 600;
-  white-space: nowrap;
-}
 .wk-muted-note { color: var(--muted); font-size: 12px; }
 .wk-task-notes {
   position: relative;

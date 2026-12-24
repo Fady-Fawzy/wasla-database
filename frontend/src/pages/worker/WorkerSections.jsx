@@ -199,10 +199,7 @@ export function Tasks({ account, data, open }) {
               </>,
               task.supervisorName,
               dateOf(task.assignmentDate),
-              <>
-                {operational ? <DueDate value={task.deadlineDate} /> : dateOf(task.deadlineDate)}
-                {operational && task.isOverdue && <span className="wk-overdue-tag">Overdue</span>}
-              </>,
+              operational ? <DueDate value={task.deadlineDate} /> : dateOf(task.deadlineDate),
               <Badge>{task.taskStatus}</Badge>,
               <OpenLink onClick={() => open("tasks", task.id)}>View task details</OpenLink>,
             ]]}

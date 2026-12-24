@@ -81,6 +81,34 @@
   }
 }
 
+/* Phone cards stay short enough to see more than two at a time: tighter spacing, and a long sentence
+   (a summary or description) shows two lines when tapping the card opens the full record. The doubled
+   class outranks the portal stylesheets, which load after this one. */
+@container (max-width: 740px) {
+  :is(.ad-app, .ws-app) .ad-table-wrap.ad-table-wrap tbody tr {
+    gap: 8px 12px;
+    padding: 12px 14px;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap.ad-table-wrap tbody td {
+    gap: 1px;
+    padding: 0;
+    line-height: 1.35;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap.ad-table-wrap tbody td:first-child {
+    padding: 0 0 8px;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap.ad-table-wrap tbody tr:has(> td:first-child .wasla-link) > td[data-role="text"]:not(:has(.ws-cell-lines)) .ad-cell-value {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap.ad-table-wrap tbody td[data-role="action"] {
+    padding-top: 2px;
+  }
+}
+
 /* ---------- Workspace search ---------- */
 
 /* Each result says what it is, and the matched text is marked. */
