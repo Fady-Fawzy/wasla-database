@@ -1,0 +1,571 @@
+/* Experience polish shared by every workspace: same colours, type and character; less hunting, clearer next steps. */
+
+/* ---------- Tables ---------- */
+
+/* Several short lines in one cell (materials, quantities) read as a list, not a run-on sentence. */
+:is(.ad-app, .ws-app) .ws-cell-lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:is(.ad-app, .ws-app) .ws-cell-lines li {
+  display: grid;
+  gap: 1px;
+}
+:is(.ad-app, .ws-app) .ws-cell-lines small {
+  color: var(--muted);
+}
+
+/* Dates stay on one line so a column of them can be scanned. */
+:is(.ad-app, .ws-app) .ad-table-wrap td[data-role="date"] .ad-cell-value {
+  white-space: nowrap;
+}
+
+/* Phones and narrow panels: each row is a card. Status sits in the card's corner, the row action is
+   the card's button, and tapping anywhere on the card opens the record. */
+@container (max-width: 740px) {
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody tr {
+    position: relative;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody tr:has(> td[data-role="status"]) > td:first-child {
+    padding-inline-end: 112px;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody td[data-role="status"] {
+    position: absolute;
+    top: 14px;
+    inset-inline-end: 14px;
+    max-width: 104px;
+    padding: 0;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody td[data-role="status"] .ad-cell-label {
+    display: none;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody td[data-role="date"] .ad-cell-value {
+    white-space: normal;
+  }
+  /* Sentences and lists (a quotation summary, materials with prices) get the card's full width. */
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody td[data-role="text"] {
+    grid-column: 1 / -1;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody td[data-role="action"] {
+    grid-column: 1 / -1;
+    padding-top: 4px;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody td[data-role="action"] .ad-cell-label {
+    display: none;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody td[data-role="action"]:not(:first-child) .ad-cell-value > .wasla-link {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface-subtle);
+    font-weight: 600;
+    align-items: center;
+  }
+  /* The record link in the card's title covers the whole card; other controls stay on top of it. */
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody td:first-child .ad-cell-value > .wasla-link:first-child::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+  }
+  :is(.ad-app, .ws-app) .ad-table-wrap tbody td:not(:first-child) :is(a, button, input, select, textarea, summary) {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* ---------- Workspace search ---------- */
+
+/* Each result says what it is, and the matched text is marked. */
+:is(.ad-app, .ws-app) .ws-search-result-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+:is(.ad-app, .ws-app) .ws-search-result-head strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.ad-app, .ws-app) .ws-search-kind {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--sand);
+  color: var(--muted);
+  font-size: max(11.5px, var(--text-min, 0px));
+  font-weight: 600;
+  white-space: nowrap;
+}
+:is(.ad-app, .ws-app) .ad-search-results mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--copper) 24%, transparent);
+  color: inherit;
+}
+
+/* ---------- Overview summary cards ---------- */
+
+/* A total that is a word ("In progress") or a reference ("PT-101") is set smaller than a count,
+   so it fits on one line and doesn't shout louder than the numbers beside it. */
+:is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a > strong:not(:has(.ws-number)) {
+  font-size: 17px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+/* On a phone the tile beside the icon is narrow: a short status stays on one line rather than breaking
+   "In / progress" over two. */
+@media (max-width: 650px) {
+  :is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a > strong:not(:has(.ws-number)) {
+    font-size: 15px;
+    overflow-wrap: normal;
+  }
+}
+
+/* On phones the four totals sit in two compact rows (icon beside number) so the list of things
+   to do starts above the fold. */
+@media (max-width: 650px) {
+  :is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    align-content: center;
+    gap: 1px 10px;
+    min-height: 0;
+    padding: 12px;
+  }
+  :is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a > :is(.ad-metric-icon, .cl-kpi-icon, .ws-portal-kpi-icon) {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+  :is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a > strong {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    font-size: 22px;
+  }
+  :is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a > span:last-child {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  :is(.ad-app, .ws-app) .ad-metrics > a > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+/* ---------- Forms in sheets and drawers ---------- */
+
+/* A short line under a field saying what it accepts ("Up to 12 t remaining on site."). */
+:is(.ad-app, .ws-app) .ws-field-hint {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* The confirm step lists exactly what will be saved. */
+:is(.ad-app, .ws-app) .ws-review-summary {
+  margin: 4px 0 12px;
+}
+:is(.ad-app, .ws-app) .ws-review-summary dd {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Asked before a half-filled form is thrown away by a stray tap outside, Escape or a swipe. */
+:is(.ad-app, .ws-app) .ws-discard-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0;
+  padding: 12px clamp(16px, 3vw, 24px);
+  border-bottom: 1px solid color-mix(in srgb, var(--copper) 45%, var(--line));
+  background: color-mix(in srgb, var(--copper) 12%, var(--surface));
+}
+:is(.ad-app, .ws-app) .ws-discard-bar p {
+  flex: 1 1 100%;
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+:is(.ad-app, .ws-app) .ws-discard-bar button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 42px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ad-app, .ws-app) .ws-discard-bar {
+    animation: ws-discard-in var(--dur-base) var(--ease-out);
+  }
+  @keyframes ws-discard-in {
+    from { opacity: 0; transform: translateY(-6px); }
+  }
+}
+
+/* On phones the form's buttons stay docked at the bottom of the sheet, full width, so the next step is
+   always in reach however long the form is. */
+@media (max-width: 650px) {
+  :is(.ad-app, .ws-app) dialog form > :is(.cl-actions, .ws-portal-actions-row):last-child {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: 4px;
+    padding-block: 12px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to bottom, transparent, var(--surface) 14px);
+  }
+  :is(.ad-app, .ws-app) dialog form > :is(.cl-actions, .ws-portal-actions-row):last-child > :is(button, a),
+  :is(.ad-app, .ws-app) dialog .ad-detail-body > :is(.cl-actions, .ws-portal-actions-row):last-child > :is(button, a) {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 46px;
+  }
+  :is(.ad-app, .ws-app) dialog form > button[type="submit"]:last-child {
+    position: sticky;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 2;
+    width: 100%;
+    justify-content: center;
+    min-height: 46px;
+    box-shadow: 0 12px 0 12px var(--surface), 0 -10px 16px 2px var(--surface);
+  }
+}
+
+/* ---------- Deadlines ---------- */
+
+/* "in 3 days" under a near closing date or deadline; the last two days take the warning tone. */
+:is(.ad-app, .ws-app) .ws-due {
+  display: block;
+  color: var(--muted);
+  white-space: nowrap;
+}
+:is(.ad-app, .ws-app) .ws-due[data-near] {
+  color: var(--warning-text);
+  font-weight: 600;
+}
+/* An offer against the target price: below is good for WASLA, above costs more. */
+:is(.ad-app, .ws-app) .ws-vs-target[data-tone="below"] { color: var(--success-text); font-weight: 600; }
+:is(.ad-app, .ws-app) .ws-vs-target[data-tone="above"] { color: var(--danger-text); font-weight: 600; }
+/* Supplier names head the comparison columns: names, not uppercase labels. */
+.ad-app .ad-compare-scroll thead th[data-chosen] { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink); }
+:is(.ad-app, .ws-app) .ws-due[data-late] {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+/* ---------- Field errors ---------- */
+
+/* A field filled in wrongly is marked once the person has touched it or tried to submit,
+   in the same danger tone the status badges use. */
+:is(.ad-app, .ws-app) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):user-invalid {
+  border-color: var(--danger-text);
+  box-shadow: 0 0 0 3px var(--danger-bg);
+}
+/* When the browser jumps to the field that needs fixing, it lands clear of the sticky sheet
+   header and the docked buttons instead of underneath them. */
+:is(.ad-app, .ws-app) dialog :is(input, select, textarea) {
+  scroll-margin-block: 72px 112px;
+}
+
+/* ---------- iPhone and other touch screens ---------- */
+
+/* Since the page now runs edge to edge (viewport-fit=cover), a phone held sideways keeps the
+   workspace clear of the camera cut-out and rounded corners. Both insets are 0 in portrait. */
+#root > :is(.ad-app, .ws-app) {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+:is(.ad-app, .ws-app) :is(.ad-mobile-nav, .cl-mobile-nav, .ws-portal-mobile-nav) {
+  padding-inline-start: env(safe-area-inset-left);
+}
+:is(.ad-app, .ws-app) :is(.ad-mobile-nav, .cl-mobile-nav, .ws-portal-mobile-nav):dir(rtl) {
+  padding-inline-start: env(safe-area-inset-right);
+}
+
+/* A tap flashes in the workspace's copper instead of the browser's default blue. */
+:is(.ad-app, .ws-app) {
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--copper) 16%, transparent);
+}
+
+@media (max-width: 650px), (pointer: coarse) {
+  /* iOS zooms the whole page into any field set below 16px and leaves it zoomed, which pushes
+     forms and the chat composer half off screen. Fields stay at 16px on phones and tablets. */
+  html :is(.ad-app, .ws-app) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-size: 16px;
+  }
+  /* iOS centres the value of a date field; line it up with the other fields. */
+  :is(.ad-app, .ws-app) input[type="date"]::-webkit-date-and-time-value {
+    text-align: start;
+  }
+}
+
+@media (max-width: 650px) {
+  /* Labels that were 10px are raised to a size that reads at arm's length. */
+  :is(.ad-app, .ws-app) :is(.cl-project, .en-project) dt {
+    font-size: max(11.5px, var(--text-min, 0px));
+  }
+  :is(.ad-app, .ws-app) :is(.ad-schedule time span, .ad-handover > span) {
+    font-size: max(11px, var(--text-min, 0px));
+  }
+}
+
+/* ---------- Contact details ---------- */
+
+/* Emails and phone numbers are links: tap to write or call. They keep the text colour and gain an
+   underline in the accent, so a list of facts doesn't turn into a wall of link colour. */
+:is(.ad-app, .ws-app) .ws-contact-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  text-underline-offset: 3px;
+  overflow-wrap: break-word;
+}
+:is(.ad-app, .ws-app) .ws-contact-link:hover {
+  color: var(--accent);
+}
+@media (max-width: 650px), (pointer: coarse) {
+  /* A finger-sized target without changing the line height around it. */
+  :is(.ad-app, .ws-app) .ws-contact-link {
+    display: inline-block;
+    padding-block: 10px;
+    margin-block: -10px;
+  }
+}
+
+/* ---------- Phone tab bar ---------- */
+
+/* A count on a tab says how many things behind it need attention (decisions waiting, tasks overdue,
+   requests open for offers). It sits on the icon's corner, in the accent, with a ring of the bar's
+   own colour so it reads cleanly over the icon. */
+:is(.ad-app, .ws-app) .ws-phone-nav .ws-phone-count {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 2px var(--surface);
+  font-size: max(10.5px, var(--text-min, 0px));
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+:is(.ad-app, .ws-app) .ws-phone-nav:dir(rtl) .ws-phone-count {
+  left: auto;
+  right: calc(50% + 6px);
+}
+/* Visually hidden text for screen readers, in every workspace (not only the phone navigation). */
+:is(.ad-app, .ws-app) .ad-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Dark mode's accent is a light copper; dark figures read on it where near-white would not. */
+html[data-theme="dark"] :is(.ad-app, .ws-app) .ws-phone-nav .ws-phone-count {
+  color: var(--paper);
+}
+
+/* A reload failed while the workspace stayed on screen: an inline danger banner with a retry. */
+:is(.ad-app, .ws-app) .ws-reload-error {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-block: 10px;
+  padding-inline: 17px 12px;
+  overflow: hidden;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 13px;
+}
+:is(.ad-app, .ws-app) .ws-reload-error::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  background: var(--danger-text);
+}
+:is(.ad-app, .ws-app) .ws-reload-error small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+:is(.ad-app, .ws-app) .ws-reload-error .ad-secondary {
+  flex: none;
+}
+
+/* Destructive confirm (reject, cancel, delete): same shape as the primary button, danger colours. */
+:is(.ad-app, .ws-app) .ad-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  min-height: 39px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--danger-text);
+  color: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(37 45 48 / 14%);
+}
+:is(.ad-app, .ws-app) .ad-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger-text) 86%, var(--ink));
+}
+:is(.ad-app, .ws-app) .ad-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+@media (max-width: 650px) {
+  :is(.ad-app, .ws-app) .ad-danger {
+    min-height: 44px;
+  }
+}
+
+/* What else a confirmation will change (a sibling quotation it closes), set apart from the main sentence. */
+:is(.ad-app, .ws-app) .cl-confirm-warning {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 13px;
+}
+
+/* Dark mode: the current page in the navigation. The light-mode surface fill is almost the rail's own
+   colour in dark (about 1.1:1), so it gets the hover fill and the admin's copper bar instead. */
+html[data-theme="dark"] :is(.ad-nav-main a[aria-current], .ad-children a[aria-current], .cl-nav-group a[aria-current="page"]) {
+  background: var(--nav-hover);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Dark mode: a dialog's backdrop must actually dim the page behind it (the detail drawer's lighter scrim included). */
+html[data-theme="dark"] :is(.ad-app, .ws-app) :is(dialog, dialog.ad-drawer:has(> .ad-detail-body))::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+/* Focus on the charcoal hero cards: the accent outline is about 2:1 there, the navigation focus colour is not. */
+:is(.ad-app, .ws-app) :is(.ad-briefing, .ad-mobile-hero, .cl-welcome) :focus-visible {
+  outline-color: var(--nav-focus);
+}
+
+/* Project cards: the whole card lights up on hover, so the whole card opens the project, not only its title.
+   The card's own open link stretches over it; other controls inside stay above that layer. */
+:is(.ad-app, .ws-app) :is(.ad-site-board > li, .cl-project, .en-project) {
+  position: relative;
+  cursor: pointer;
+}
+:is(.ad-app, .ws-app) :is(.ad-site-board > li h3 .wasla-link, .cl-project > .wasla-link:last-child, .en-project > .wasla-link:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+:is(.ad-app, .ws-app) :is(.ad-site-board > li, .cl-project, .en-project) :is(a, button, summary):not(.wasla-link) {
+  position: relative;
+  z-index: 2;
+}
+:is(.ad-app, .ws-app) :is(.ad-site-board > li, .cl-project, .en-project):has(.wasla-link:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:is(.ad-app, .ws-app) :is(.ad-site-board > li, .cl-project, .en-project) .wasla-link:focus-visible {
+  outline: none;
+}
+
+/* Phones: a row of tabs scrolls sideways instead of breaking onto a second line, where the last tab
+   looked like it belonged to a different group. */
+@media (max-width: 760px) {
+  :is(.ad-app, .ws-app) div.wasla-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  :is(.ad-app, .ws-app) div.wasla-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  :is(.ad-app, .ws-app) div.wasla-tabs > button {
+    flex: none;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+}
+
+/* Typed text may be Arabic or English: each line takes the direction of its first letter, so Arabic
+   starts at the right edge without anyone choosing a direction. */
+:is(.ad-app, .ws-app) :is(textarea, input:not([type]), input[type="text"], input[type="search"]) {
+  unicode-bidi: plaintext;
+}
+
+/* The review step's intro takes focus so keyboard and screen-reader users land on it; it isn't a control. */
+.ws-review-intro:focus {
+  outline: none;
+}
+
+/* A button in a table cell keeps its words whole ("Deactivate", not "Deactiv / ate") on narrow cards. */
+:is(.ad-app, .ws-app) .ad-table-wrap td :is(button, a):is(.wasla-primary, .ad-secondary, .ad-danger) {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+
+/* The narrowest phones (320–360px): five tab labels and the payment totals no longer touch or clip. */
+@media (max-width: 360px) {
+  html :is(.ad-app, .ws-app) .ws-phone-nav :is(a, button) {
+    font-size: max(10px, var(--text-min, 0px));
+    letter-spacing: -0.01em;
+  }
+  .cl-app .cl-kpis--static strong {
+    font-size: 16px;
+    white-space: normal;
+  }
+}
+
+/* OpenLink: the chevron flows after the last word of a wrapped title. */
+.ws-open-link-text svg {
+  display: inline;
+  vertical-align: -0.15em;
+}
+
+/* The admin toast is dark; its dismiss button needs a light hover. */
+.ad-app .ad-toast .ws-notice-close:hover {
+  background: rgb(255 255 255 / 14%);
+}

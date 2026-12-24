@@ -1,0 +1,645 @@
+// This file renders schema-aligned Engineer overview, projects, inspections, tasks, stock and account modules.
+import { useId, useState } from "react";
+import { Link } from "react-router";
+import {
+  ArrowRight, Boxes, Building2, CalendarDays, ChevronDown, ChevronRight,
+  FileText, ListChecks, Mail, MessageSquareWarning, Plus, Search, SlidersHorizontal,
+} from "lucide-react";
+import Conversation, { ContactThreads } from "../../components/Conversation";
+import ActionList from "../../components/ActionList";
+import siteImage from "../../assets/construction-planning.webp";
+import { AnimatedNumber, Badge, DataTable, DueDate, EmptyRecords, OpenLink, Panel, Progress, Select, TabButton } from "../../components/DashboardUI";
+import { formatDate, localIsoDate, toIsoDatePart } from "../../utils/dateFormat";
+import EngineerSiteStock from "./EngineerSiteStock";
+import EngineerRequestLines from "./EngineerRequestLines";
+import { money } from "../admin/operations";
+import { engineerPolicy } from "./engineerState";
+import { deriveDisplayRef } from "../../services/api/mappers.js";
+
+const dateOf = (value) => formatDate(value);
+const projectLabel = (projects, contextMap, id) =>
+  projects.find((p) => p.id === id)?.name ?? contextMap?.[id]?.name ?? deriveDisplayRef("PR", id);
+const materialMeta = (materials, code) => (materials ?? []).find((m) => m.code === code);
+
+function ProjectCard({ project, open }) {
+  const readOnly = !engineerPolicy.isProjectActive(project);
+
+  return (
+    <article className="en-project">
+      <header>
+        <span>{project.displayRef} · Main engineer</span>
+        <Badge>{project.status}</Badge>
+      </header>
+      <h3>{project.name}</h3>
+      <small>{project.location}{project.clientName ? ` · ${project.clientName}` : ""}</small>
+      <div className="en-project-progress">
+        <span>Official completion</span>
+        <Progress value={project.completionPercent} />
+      </div>
+      {readOnly && (
+        <p className="en-readonly-note">
+          Read-only · {project.status === "On hold" ? "On hold until reactivated by admin" : project.status === "Completed" ? "Project completed" : `Project is ${project.status}`}
+        </p>
+      )}
+      <dl>
+        <div><dt>Started</dt><dd>{dateOf(project.startDate)}</dd></div>
+        <div><dt>Target completion</dt><dd>{dateOf(project.targetDate)}</dd></div>
+      </dl>
+      <OpenLink onClick={() => open("projects", project.id)}>View project workspace</OpenLink>
+    </article>
+  );
+}
+
+export function Overview({ account, data, open, pathFor, showHomeActivity = true }) {
+  const [showAll, setShowAll] = useState(false);
+  const activeProjects = data.assignedProjects.filter(engineerPolicy.isProjectActive);
+  const hasActiveProject = activeProjects.length > 0;
+  const upcomingInspections = data.inspections
+    .filter((item) => item.status !== "Completed")
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const openTasks = data.tasks.filter((item) => item.status !== "Completed");
+  const overdueTasks = data.tasks.filter((item) => item.isOverdue);
+  const pendingRequests = data.materialRequests.filter((item) => item.status === "Pending");
+  const nextInspection = upcomingInspections[0];
+  // A visit whose day has passed without being completed is overdue, not the next one.
+  const nextIsOverdue = Boolean(nextInspection && toIsoDatePart(nextInspection.date) < localIsoDate());
+
+  const kpis = [
+    ["Assigned active projects", activeProjects.length, Building2, "projects"],
+    ["Open inspections", upcomingInspections.length, CalendarDays, "inspections"],
+    [`Open tasks (${overdueTasks.length} overdue)`, openTasks.length, ListChecks, "tasks"],
+    ["Pending material requests", pendingRequests.length, Boxes, "materials"],
+  ];
+
+  // Project names instead of bare PR numbers, so each action says where it is.
+  const projectOf = (id) => projectLabel(data.assignedProjects ?? [], data.taskContextProjects, id);
+  const actionOf = {
+    tasks: (item) => ({ label: "Overdue supervised task", subtitle: `${projectOf(item.projectId)} · Due ${dateOf(item.deadlineDate)}`, Icon: ListChecks, title: item.title ?? item.name ?? item.description }),
+    inspections: (item) => ({ label: "Scheduled site inspection", subtitle: `${item.location} · ${dateOf(item.date)}`, Icon: CalendarDays, title: item.title ?? item.name ?? item.description }),
+    materialRequests: (item) => ({ label: `${item.displayRef} · Material request pending review`, subtitle: `Needed ${dateOf(item.neededByDate)}`, Icon: Boxes, title: projectOf(item.projectId) }),
+  };
+  const toAction = (kind, item) => ({ key: kind + "-" + item.id, kind, item, ...actionOf[kind](item) });
+  const actions = [
+    ...overdueTasks.map((item) => toAction("tasks", item)),
+    ...upcomingInspections.map((item) => toAction("inspections", item)),
+    ...pendingRequests.map((item) => toAction("materialRequests", item)),
+  ];
+  const stillWaiting = {
+    tasks: (item) => item.isOverdue,
+    inspections: (item) => item.status !== "Completed",
+    materialRequests: (item) => item.status === "Pending",
+  };
+  const collection = { tasks: data.tasks, inspections: data.inspections, materialRequests: data.materialRequests };
+  const resolvedAction = (entry) => {
+    const current = collection[entry.kind]?.find((item) => item.id === entry.item.id);
+    return current && !stillWaiting[entry.kind](current) ? toAction(entry.kind, current) : null;
+  };
+  const shownActions = showAll ? actions : actions.slice(0, 3);
+
+  return (
+    <>
+      <section className="ws-portal-briefing en-briefing">
+        <img className="ws-briefing-bg" src={siteImage} width="960" height="640" alt="" fetchPriority="high" />
+        <div className="en-briefing-copy">
+          <span>{account.specialization} engineer · Field portal</span>
+          <h1>Welcome, {account.name}</h1>
+          <p>
+            Plan site tasks, assign workers, log the materials you use and request more, all for the projects you lead.
+          </p>
+          <div className="ws-portal-actions-row">
+            <button type="button" className="wasla-primary" disabled={!hasActiveProject} onClick={() => open("taskForm")}>
+              <Plus size={18} aria-hidden="true" /> Create task
+            </button>
+            <button type="button" className="ad-secondary" disabled={!hasActiveProject} onClick={() => open("materialRequestForm")}>
+              Request materials
+            </button>
+          </div>
+        </div>
+        <div className="en-briefing-card">
+          {nextInspection ? (
+            <button type="button" className="ws-brief-priority" onClick={() => open("inspections", nextInspection.id)}>
+              <CalendarDays size={20} aria-hidden="true" />
+              <span>
+                <small>{nextIsOverdue ? "Overdue site inspection" : "Next site inspection"} · {dateOf(nextInspection.date)}</small>
+                <strong>{nextInspection.displayRef} · {nextInspection.location}</strong>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="ws-brief-priority">
+              <CalendarDays size={20} aria-hidden="true" />
+              <span>No pending site inspections assigned.</span>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <div className="ws-portal-kpis" aria-label="Engineer key metrics">
+        {kpis.map(([label, value, Icon, target]) => (
+          <Link key={label} to={pathFor(target)}>
+            <span className="ws-portal-kpi-icon"><Icon size={20} aria-hidden="true" /></span>
+            <strong><AnimatedNumber value={value} /></strong>
+            <span>{label}</span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="en-overview-grid">
+        <Panel
+          title="Priority field actions"
+          className="en-pending"
+          extra={<span className="en-action-count"><AnimatedNumber value={actions.length} /></span>}
+        >
+          <ActionList
+            id="engineer-priority-actions"
+            className="en-action-list"
+            iconClassName="en-action-icon"
+            items={shownActions}
+            open={open}
+            resolvedOf={resolvedAction}
+            statusOf={(item) => item.status}
+            empty="No urgent field actions right now."
+          />
+          {actions.length > 3 && (
+            <button
+              className="en-expand-actions"
+              type="button"
+              aria-expanded={showAll}
+              aria-controls="engineer-priority-actions"
+              onClick={() => setShowAll(!showAll)}
+            >
+              {showAll ? "Show fewer actions" : `Show all ${actions.length} actions`}
+              <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          )}
+        </Panel>
+
+        <Panel
+          title="My assigned projects"
+          className="en-active"
+          extra={<Link className="en-text-link" to={pathFor("projects")}>All assigned projects <ArrowRight size={15} aria-hidden="true" /></Link>}
+        >
+          <div className="en-project-grid">
+            {data.assignedProjects.map((project) => (
+              <ProjectCard key={project.id} project={project} open={open} />
+            ))}
+          </div>
+          {data.assignedProjects.length === 0 && <p className="ad-empty">No projects are assigned to you as Main Engineer.</p>}
+        </Panel>
+
+        {showHomeActivity && (
+          <Panel title="Field activity" className="en-recent">
+            <ul className="ws-portal-activity ws-portal-panel-list">
+              {data.activityItems.slice(0, 6).map((item) => (
+                <li key={item.id}>
+                  <div>
+                    <OpenLink onClick={() => open(item.kind, item.recordId)}>{item.title}</OpenLink>
+                    <small>{dateOf(item.date)}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {data.activityItems.length === 0 && <p className="ad-empty">Field activity will appear here when tasks or inspections require attention.</p>}
+          </Panel>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function Projects({ data, open }) {
+  const tabGroupId = useId();
+  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState("All");
+  const term = query.trim().toLowerCase();
+  const rows = data.assignedProjects.filter((project) => {
+    const matchesTab =
+      tab === "All" ||
+      (tab === "Active" && engineerPolicy.isProjectActive(project)) ||
+      (tab === "On hold" && project.status === "On hold") ||
+      (tab === "Completed" && project.status === "Completed");
+    const matchesSearch = !term || [project.displayRef, project.name, project.location, project.clientName].join(" ").toLowerCase().includes(term);
+    return matchesTab && matchesSearch;
+  });
+
+  return (
+    <>
+      <header className="ws-portal-title">
+        <div>
+          <h1>Assigned projects</h1>
+          <p>The projects you lead. On-hold and completed projects stay here to look back on, but can’t be changed.</p>
+        </div>
+      </header>
+      <Panel title={`${tab} projects`} extra={<span className="ws-portal-record-total">{rows.length} of {data.assignedProjects.length}</span>}>
+        <div className="ws-portal-filters">
+          <label className="ws-portal-search-field">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              aria-label="Search assigned projects"
+              placeholder="Search projects…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <div className="wasla-tabs en-tabs" role="group" aria-label="Filter projects by status">
+            {["All", "Active", "On hold", "Completed"].map((label) => (
+              <TabButton
+                key={label}
+                active={tab === label}
+                layoutId={`eng-projects-tabs-${tabGroupId}`}
+                onClick={() => setTab(label)}
+              >
+                {label}
+              </TabButton>
+            ))}
+          </div>
+        </div>
+        {rows.length ? (
+          <div className="en-project-grid">
+            {rows.map((project) => (
+              <ProjectCard key={project.id} project={project} open={open} />
+            ))}
+          </div>
+        ) : (
+          <p className="ad-empty">No assigned projects match this filter.</p>
+        )}
+      </Panel>
+    </>
+  );
+}
+
+export function Inspections({ data, open }) {
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("All statuses");
+  const [sort, setSort] = useState("Newest first");
+  const term = query.trim().toLowerCase();
+  const rows = data.inspections
+    .filter((item) =>
+      (status === "All statuses" || item.status === status) &&
+      (!term || [item.displayRef, item.description, item.projectName, item.location].join(" ").toLowerCase().includes(term)),
+    )
+    .sort((a, b) =>
+      sort === "Reference"
+        ? a.displayRef.localeCompare(b.displayRef)
+        : (sort === "Oldest first" ? 1 : -1) * String(a.date).localeCompare(String(b.date)),
+    );
+
+  return (
+    <>
+      <header className="ws-portal-title">
+        <div>
+          <h1>Site inspections</h1>
+          <p>Site visits assigned to you. Record your notes and complete each visit; WASLA Administration sets the estimated cost.</p>
+        </div>
+      </header>
+      <Panel title="Assigned inspections" icon={CalendarDays} extra={<span className="ws-portal-record-total">{rows.length} of {data.inspections.length}</span>}>
+        <div className="ws-portal-filters">
+          <label className="ws-portal-search-field">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              aria-label="Search inspections"
+              placeholder="Search inspections…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <Select label="Filter by status" value={status} onChange={setStatus} options={["All statuses", "Scheduled", "Completed"]} />
+          <Select label="Sort by date" value={sort} onChange={setSort} options={["Newest first", "Oldest first", "Reference"]} />
+        </div>
+        <DataTable
+          headers={["Inspection", "Project", "Location", "Scheduled date", "Estimated cost", "Status"]}
+          rowKeys={rows.map((item) => item.id)}
+          rows={rows.map((item) => [
+            <><OpenLink onClick={() => open("inspections", item.id)}>{item.description}</OpenLink><small>{item.displayRef}</small></>,
+            item.projectName ?? (item.projectId == null ? "No project yet" : deriveDisplayRef("PR", item.projectId)),
+            item.location ?? "—",
+            dateOf(item.date),
+            money(item.estimatedCost),
+            <Badge>{item.status}</Badge>,
+          ])}
+          empty={
+            <EmptyRecords
+              filtered={Boolean(term) || status !== "All statuses"}
+              onClear={() => { setQuery(""); setStatus("All statuses"); }}
+            >
+              No inspections are assigned to you yet.
+            </EmptyRecords>
+          }
+        />
+      </Panel>
+    </>
+  );
+}
+
+export function TasksAndCrew({ data, open }) {
+  const [tab, setTab] = useState("Tasks");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterId = useId();
+  const [query, setQuery] = useState("");
+  const [projectFilter, setProjectFilter] = useState("All projects");
+  const [statusFilter, setStatusFilter] = useState("All statuses");
+
+  const hasActiveMainProject = data.assignedProjects.some(engineerPolicy.isProjectActive);
+  const projectRefs = [...new Set(data.tasks.map((t) => deriveDisplayRef("PR", t.projectId)))];
+  const term = query.trim().toLowerCase();
+
+  const filteredTasks = data.tasks.filter((task) => {
+    const pRef = deriveDisplayRef("PR", task.projectId);
+    const pName = projectLabel(data.assignedProjects, data.taskContextProjects, task.projectId);
+    const workerNames = (task.assignedWorkers ?? []).map((w) => w.name).join(" ");
+    const matchesQuery = !term || [task.displayRef, task.name, pRef, pName, workerNames, task.scopeRole].join(" ").toLowerCase().includes(term);
+    const matchesProject = projectFilter === "All projects" || pRef === projectFilter;
+    const matchesStatus = statusFilter === "All statuses" || (statusFilter === "Overdue" ? task.isOverdue : task.status === statusFilter);
+    return matchesQuery && matchesProject && matchesStatus;
+  });
+
+  const appliedFilterCount = Number(projectFilter !== "All projects") + Number(statusFilter !== "All statuses");
+
+  return (
+    <>
+      <header className="ws-portal-title">
+        <div>
+          <h1>Tasks & crew</h1>
+          <p>Tasks on your projects and the tasks you supervise. Each worker works on one task at a time.</p>
+        </div>
+        {hasActiveMainProject && (
+          <button type="button" className="wasla-primary" onClick={() => open("taskForm")}>
+            <Plus size={18} aria-hidden="true" /> Create task
+          </button>
+        )}
+      </header>
+
+      <Panel
+        title={tab === "Tasks" ? "Site tasks" : "Active crew directory"}
+        icon={ListChecks}
+        extra={
+          <div className="wasla-tabs en-tabs" role="group" aria-label="Tasks and crew sections">
+            {["Tasks", "Site Crew"].map((label) => (
+              <TabButton
+                key={label}
+                active={tab === label}
+                layoutId={`eng-tasks-tabs-${filterId}`}
+                onClick={() => setTab(label)}
+              >
+                {label}
+              </TabButton>
+            ))}
+          </div>
+        }
+      >
+        {tab === "Tasks" ? (
+          <>
+            <div className="ws-portal-filters">
+              <label className="ws-portal-search-field">
+                <Search size={17} aria-hidden="true" />
+                <input
+                  type="search"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  aria-label="Search tasks"
+                  placeholder="Search tasks…"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="ad-secondary ws-portal-filter-toggle"
+                aria-expanded={filtersOpen}
+                aria-controls={filterId}
+                onClick={() => setFiltersOpen(!filtersOpen)}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" /> Filters{appliedFilterCount > 0 && <span>({appliedFilterCount})</span>}
+              </button>
+              <div className="ws-portal-filter-options" id={filterId} data-open={filtersOpen}>
+                <Select
+                  label="Filter by project"
+                  value={projectFilter}
+                  onChange={setProjectFilter}
+                  options={[
+                    { value: "All projects", label: "All projects" },
+                    // Projects by name; the reference stays alongside for people who know it.
+                    ...projectRefs.map((ref) => ({
+                      value: ref,
+                      label: `${projectLabel(data.assignedProjects, data.taskContextProjects, Number(ref.slice(3)))} (${ref})`,
+                    })),
+                  ]}
+                />
+                <Select label="Filter by status" value={statusFilter} onChange={setStatusFilter} options={["All statuses", "Pending", "In progress", "Completed", "Overdue"]} />
+              </div>
+            </div>
+            <DataTable
+              headers={["Task", "Project", "Your scope", "Assigned crew", "Deadline", "Status"]}
+              rowKeys={filteredTasks.map((task) => task.id)}
+              rows={filteredTasks.map((task) => [
+                <><OpenLink onClick={() => open("tasks", task.id)}>{task.name}</OpenLink><small>{task.displayRef}</small></>,
+                <>{projectLabel(data.assignedProjects, data.taskContextProjects, task.projectId)}<small>{deriveDisplayRef("PR", task.projectId)}</small></>,
+                <Badge>{task.scopeRole}</Badge>,
+                task.assignedWorkers?.length ? task.assignedWorkers.map((w) => w.name).join(", ") : "Unassigned",
+                <DueDate value={task.deadlineDate} done={task.status === "Completed"} />,
+                <Badge>{task.status}</Badge>,
+              ])}
+              empty={
+                <EmptyRecords
+                  filtered={Boolean(term) || appliedFilterCount > 0}
+                  onClear={() => { setQuery(""); setProjectFilter("All projects"); setStatusFilter("All statuses"); }}
+                >
+                  No tasks yet.{hasActiveMainProject ? " Use Create task to add the first one." : ""}
+                </EmptyRecords>
+              }
+            />
+          </>
+        ) : (
+          <DataTable
+            headers={["Worker", "Skills", "Availability", "Current Task", "Assigned on"]}
+            rowKeys={data.crew.map((member) => member.userId)}
+            rows={data.crew.map((member) => [
+              member.name,
+              member.skills ?? "—",
+              <Badge>{member.availability ? "Available" : "Assigned"}</Badge>,
+              member.taskId ? `PT-${member.taskId}` : "Unassigned",
+              dateOf(member.assignmentDate),
+            ])}
+            empty="No Active crew members visible in your current scope."
+          />
+        )}
+      </Panel>
+    </>
+  );
+}
+
+export function Materials({ data, open }) {
+  const tabGroupId = useId();
+  const [tab, setTab] = useState("Site stock");
+  const [projectFilter, setProjectFilter] = useState("All projects");
+  const hasActiveProject = data.assignedProjects.some(engineerPolicy.isProjectActive);
+  const projectMap = Object.fromEntries(data.assignedProjects.map((p) => [p.id, p]));
+  const projectRefs = data.assignedProjects.map((p) => deriveDisplayRef("PR", p.id));
+
+  const matchesProject = (id) => projectFilter === "All projects" || deriveDisplayRef("PR", id) === projectFilter;
+  const stocks = data.stocks.filter((s) => matchesProject(s.projectId));
+  const requests = data.materialRequests.filter((r) => matchesProject(r.projectId));
+
+  return (
+    <>
+      <header className="ws-portal-title">
+        <div>
+          <h1>Materials & stock</h1>
+          <p>What each of your projects has on site, how much is used, and the materials you’ve requested.</p>
+        </div>
+        {hasActiveProject && (
+          <div className="ws-portal-actions-row">
+            <button type="button" className="ad-secondary" onClick={() => open("consumptionForm")}>Log consumption</button>
+            <button type="button" className="wasla-primary" onClick={() => open("materialRequestForm")}>
+              <Plus size={18} aria-hidden="true" /> Submit material request
+            </button>
+          </div>
+        )}
+      </header>
+
+      <Panel
+        title="Site materials workspace"
+        icon={Boxes}
+        extra={
+          <Select label="Filter by assigned project" value={projectFilter} onChange={setProjectFilter} options={["All projects", ...projectRefs]} />
+        }
+      >
+        <div className="wasla-tabs en-tabs" role="group" aria-label="Material sections">
+          {["Site stock", "Material requests"].map((label) => (
+            <TabButton
+              key={label}
+              active={tab === label}
+              layoutId={`eng-materials-tabs-${tabGroupId}`}
+              onClick={() => setTab(label)}
+            >
+              {label}
+            </TabButton>
+          ))}
+        </div>
+
+        {tab === "Site stock" && (
+          <EngineerSiteStock
+            key={projectFilter}
+            stocks={stocks}
+            assignedProjects={data.assignedProjects}
+            materials={data.materials}
+            open={open}
+            singleProjectSelected={projectFilter !== "All projects"}
+          />
+        )}
+
+        {tab === "Material requests" && (
+          <DataTable
+            headers={["Request", "Project", "Priority", "Materials and status", "Requested", "Needed by", "Status"]}
+            rowKeys={requests.map((r) => r.id)}
+            rows={requests.map((req) => [
+              <OpenLink onClick={() => open("materialRequests", req.id)}>{req.displayRef}</OpenLink>,
+              projectMap[req.projectId]?.name ?? deriveDisplayRef("PR", req.projectId),
+              <Badge>{req.priority}</Badge>,
+              <EngineerRequestLines request={req} unitOf={(code) => materialMeta(data.materials, code)?.unitOfMeasure ?? ""} />,
+              dateOf(req.date),
+              <DueDate value={req.neededByDate} />,
+              <Badge>{req.status}</Badge>,
+            ])}
+            empty="No material requests found for your assigned projects."
+          />
+        )}
+      </Panel>
+    </>
+  );
+}
+
+export function Reports({ data, open }) {
+  return (
+    <>
+      <header className="ws-portal-title">
+        <div>
+          <h1>Project progress</h1>
+          <p>Official completion percentage for your active assigned projects.</p>
+        </div>
+      </header>
+      <Panel title="Official project completion" icon={FileText}>
+        <DataTable
+          headers={["Project", "Status", "Official completion", "Target date", "Action"]}
+          rowKeys={data.assignedProjects.map((p) => p.id)}
+          rows={data.assignedProjects.map((p) => [
+            <><OpenLink onClick={() => open("projects", p.id)}>{p.name}</OpenLink><small>{p.displayRef}</small></>,
+            <Badge>{p.status}</Badge>,
+            <Progress value={p.completionPercent} />,
+            dateOf(p.targetDate),
+            engineerPolicy.isProjectActive(p)
+              ? <OpenLink onClick={() => open("projectCompletionForm", p.id)}>Update completion %</OpenLink>
+              : <span className="en-muted-cell">Read-only</span>,
+          ])}
+          empty="No assigned projects found."
+        />
+      </Panel>
+    </>
+  );
+}
+
+export function Messages({ data, open, apply }) {
+  const [selectedId, setSelectedId] = useState(data.conversations[0]?.id);
+  const thread = data.conversations.find((item) => item.id === selectedId) ?? data.conversations[0];
+  const active = thread?.id ?? "";
+
+  return (
+    <>
+      <header className="ws-portal-title">
+        <div>
+          <h1>Messages</h1>
+          <p>Your conversations, grouped by person. Add a short subject to each message.</p>
+        </div>
+        <div className="ws-portal-actions-row">
+          <button type="button" className="ad-secondary" onClick={() => open("complaintForm")}>
+            <MessageSquareWarning size={18} aria-hidden="true" /> Send a complaint
+          </button>
+          {data.recipients.length > 0 && (
+            <button type="button" className="wasla-primary" onClick={() => open("newMessageForm")}>
+              <Plus size={18} aria-hidden="true" /> New message
+            </button>
+          )}
+        </div>
+      </header>
+      <div className="ws-messenger-layout">
+        <ContactThreads
+          title="Direct contacts"
+          conversations={data.conversations}
+          activeId={active}
+          onSelect={setSelectedId}
+          emptyText="No direct messages yet."
+        />
+        <section className="wasla-panel ws-chat-panel" aria-label={thread ? thread.title : "Conversation"}>
+          {thread ? (
+            <Conversation thread={thread} key={thread.id} apply={apply} />
+          ) : (
+            <div className="ws-chat-placeholder" role="status">
+              <Mail size={26} aria-hidden="true" />
+              <strong>No conversation selected</strong>
+              <p>Choose a contact or start a new message to communicate with your project team.</p>
+            </div>
+          )}
+        </section>
+      </div>
+      <Panel title="Your complaints to the Super Admin" icon={MessageSquareWarning}>
+        <DataTable
+          headers={["Complaint", "Subject", "Submitted", "Status"]}
+          rowKeys={(data.complaints ?? []).map((c) => c.id)}
+          rows={(data.complaints ?? []).map((c) => [
+            <OpenLink onClick={() => open("complaints", c.id)}>{c.displayRef}</OpenLink>,
+            c.subject,
+            dateOf(c.sentDate),
+            <Badge>{c.status}</Badge>,
+          ])}
+          empty="You have not sent any complaints."
+        />
+      </Panel>
+    </>
+  );
+}

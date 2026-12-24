@@ -1,0 +1,1313 @@
+/* Revival Attempt: Tactile architectural motion & micro-interaction layer for WASLA.
+ * Every accent line, hover glow, and animation is strictly clipped inside card boundaries
+ * across all 5 portals (Desktop, Tablet, Mobile, Light, Dark, LTR, RTL) and respects prefers-reduced-motion. */
+
+/* Atomic GPU-composited View Transition cross-fade for Dark <-> Light mode (zero element desync). */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--dur-base);
+    animation-timing-function: ease-out;
+  }
+}
+
+/* Pressing the header toggle: dark spreads out from the toggle, and light is the dark closing back into it
+   (circles set in utils/theme.js). */
+html.ws-theme-reveal::view-transition-old(root),
+html.ws-theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* When closing in, the old (dark) page stays on top and shrinks to reveal the light page beneath it. */
+html.ws-theme-collapse::view-transition-old(root) {
+  z-index: 1;
+}
+
+/* --- Strict Boundary Containment for ALL Cards & Hover Containers --- */
+:is(.ad-app, .ws-app) :is(
+  .ad-metrics > a,
+  .cl-kpis > a,
+  .ws-portal-kpis > a,
+  .ad-site-board > li,
+  .cl-project,
+  .en-project,
+  .cl-compare-card,
+  .ad-report-group,
+  .ad-review-row,
+  .ws-brief-priority,
+  .cl-next-visit,
+  .ad-site-brief,
+  .ad-mobile-visit-card,
+  .ws-drawer-summary,
+  .ws-next-step,
+  .sp-offer-live-summary,
+  .ws-notice-banner
+) {
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+}
+
+/* Prevent KPI status values like "In progress" from breaking mid-word on narrow viewports */
+:is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) strong {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+:is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Breathing room so lifted project cards never clip their top border/shadow inside .wasla-panel */
+:is(.ad-app, .ws-app) :is(.ad-site-board, .cl-project-grid, .en-project-grid) {
+  padding-top: 4px;
+}
+
+/* --- Animated Progress Bar (replaces static native <progress> visuals) --- */
+:is(.ad-app, .ws-app) .ad-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+:is(.ad-app, .ws-app) .ad-table-wrap td .ad-progress {
+  min-width: 112px;
+}
+
+:is(.ad-app, .ws-app) .ad-site-progress .ad-progress {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+:is(.ad-app, .ws-app) .ad-site-progress .ad-progress > span {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+:is(.ad-app, .ws-app) .ad-brief-record {
+  min-height: 172px;
+}
+
+:is(.ad-app, .ws-app) .ws-progress-track {
+  position: relative;
+  flex: 1;
+  min-width: 64px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--sand);
+  box-shadow: inset 0 1px 2px rgb(37 45 48 / 8%);
+}
+
+:is(.ad-app, .ws-app) .ws-progress-fill {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--progress-fill) 0%,
+    color-mix(in srgb, var(--progress-fill) 82%, #72c4a3 18%) 100%
+  );
+  transform-origin: left center;
+}
+
+:is(.ad-app, .ws-app):dir(rtl) .ws-progress-fill {
+  transform-origin: right center;
+}
+
+:is(.ad-app, .ws-app) .ws-progress-fill[data-complete="true"] {
+  background: linear-gradient(
+    90deg,
+    var(--progress-fill) 0%,
+    color-mix(in srgb, var(--progress-fill) 78%, var(--copper) 22%) 100%
+  );
+}
+
+/* --- Sliding Active Tab / Pill Indicator (motion layoutId) --- */
+:is(.ad-app, .ws-app) .ws-tab-btn {
+  position: relative;
+  isolation: isolate;
+}
+
+:is(.ad-app, .ws-app) .ws-tab-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:is(.ad-app, .ws-app) .ws-tab-underline {
+  position: absolute;
+  inset-inline: 4px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+:is(.ad-app, .ws-app) .ws-tab-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(37 45 48 / 16%);
+  pointer-events: none;
+}
+
+:is(.ad-app, .ws-app) .wasla-tabs button.ws-tab-btn[aria-pressed="true"] {
+  border-bottom-color: transparent;
+}
+
+:is(.ad-app, .ws-app) :is(.ad-view-switch, .ws-chat-filter, .ad-periods) button.ws-tab-btn[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+.ad-app .ad-periods .ws-tab-label,
+.ad-app .ad-periods .ws-tab-pill,
+.ad-app .ad-periods button[aria-pressed="true"] .ws-tab-label {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+.ad-app .ad-periods .ws-tab-pill,
+.ad-app .ad-periods button[aria-pressed="true"] .ws-tab-pill {
+  background: var(--surface);
+  border: 0;
+  box-shadow: 0 1px 4px #17324420;
+}
+
+.ad-app .ad-periods .ad-period-count {
+  font-variant-numeric: tabular-nums;
+  font-size: max(11px, var(--text-min, 0px));
+  padding: 1px 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 5px;
+}
+
+.ad-app .ad-periods button[aria-pressed="true"] .ad-period-count {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
+
+:is(.ad-app, .ws-app) dialog.ad-drawer .ad-detail-body > .wasla-tabs button.ws-tab-btn[aria-pressed="true"] {
+  background: transparent;
+}
+
+:is(.ad-app, .ws-app) dialog.ad-drawer .ad-detail-body > .wasla-tabs button.ws-tab-btn .ws-tab-pill {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+/* Smooth Admin Sidebar Accordion container */
+.ad-app .ad-children-motion {
+  overflow: hidden;
+}
+
+/* --- Auto-dismissible Portal Status Banner --- */
+:is(.ad-app, .ws-app) .ws-notice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-block: 10px;
+  padding-inline: 17px 12px;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-sm);
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--shadow-panel);
+}
+:is(.ad-app, .ws-app) .ws-notice-banner::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  background: var(--success-text);
+  pointer-events: none;
+}
+
+:is(.ad-app, .ws-app) .ws-notice-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+:is(.ad-app, .ws-app) .ws-notice-copy svg {
+  flex: none;
+}
+
+:is(.ad-app, .ws-app) .ws-notice-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  color: inherit;
+  opacity: 0.78;
+}
+
+:is(.ad-app, .ws-app) .ws-notice-close:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--success-text) 12%, transparent);
+}
+
+/* --- Quick Reply Chips in Conversation --- */
+.ws-quick-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+:is(.ad-app, .ws-app) .ws-quick-reply-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: max(11.5px, var(--text-min, 0px));
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+:is(.ad-app, .ws-app) .ws-quick-reply-chip:hover:not(:disabled) {
+  border-color: var(--copper);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* --- Interactive Animated Report Bars (Admin Reports) --- */
+:is(.ad-app, .ws-app) .ad-charts > .ad-report-group {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+:is(.ad-app, .ws-app) .ad-report-group h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+:is(.ad-app, .ws-app) .ad-report-row {
+  display: grid;
+  grid-template-columns: minmax(84px, 145px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  margin-inline: 0;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  transition: background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+:is(.ad-app, .ws-app) .ad-report-row:hover {
+  background: var(--surface);
+  box-shadow: 0 1px 6px rgb(37 45 48 / 7%);
+}
+
+:is(.ad-app, .ws-app) .ad-report-label {
+  color: var(--ink);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.ad-app, .ws-app) .ad-report-track {
+  position: relative;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--sand);
+  overflow: hidden;
+}
+
+:is(.ad-app, .ws-app) .ad-report-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--accent-fill, var(--accent)) 0%,
+    var(--copper) 100%
+  );
+  transform-origin: left center;
+}
+
+:is(.ad-app, .ws-app) .ad-report-row:hover .ad-report-fill {
+  filter: brightness(1.08);
+}
+
+:is(.ad-app, .ws-app) .ad-report-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: max(11.5px, var(--text-min, 0px));
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+:is(.ad-app, .ws-app) .ad-report-row:hover .ad-report-value {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
+}
+
+/* --- Enhanced Client Quotation Comparison Cards --- */
+.cl-compare-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.cl-compare-card {
+  display: grid;
+  gap: 12px;
+  padding-block: 16px;
+  padding-inline: 20px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+
+.cl-compare-card::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 4px;
+  background: var(--copper);
+  pointer-events: none;
+  transition: background-color var(--dur-fast) ease;
+}
+
+.cl-compare-card[data-best="true"]::before {
+  background: var(--progress-fill);
+}
+
+.cl-compare-card:hover {
+  border-color: var(--copper);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.cl-compare-card[data-best="true"] {
+  border-color: var(--success-border);
+  box-shadow: 0 2px 12px rgb(40 93 65 / 10%);
+}
+
+.cl-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.cl-compare-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cl-compare-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.cl-compare-price strong {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.cl-compare-delta {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: max(11px, var(--text-min, 0px));
+  font-weight: 600;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+}
+
+.cl-compare-delta[data-best="true"] {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: var(--success-border);
+}
+
+.cl-compare-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.cl-compare-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cl-compare-foot > span {
+  white-space: nowrap;
+}
+
+.cl-compare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .cl-compare-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cl-compare-actions {
+    justify-content: flex-end;
+  }
+}
+
+/* --- Interactive Completion Slider (Engineer Portal) --- */
+.en-completion-slider-box {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.en-completion-range {
+  width: 100%;
+  accent-color: var(--accent);
+  min-height: 28px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  cursor: pointer;
+}
+
+.en-completion-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.en-completion-step {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: max(11.5px, var(--text-min, 0px));
+  font-weight: 600;
+}
+
+.en-completion-step:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* --- Live Supplier Offer Calculator Summary --- */
+.sp-offer-live-summary {
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding-block: 12px;
+  padding-inline: 17px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  font-size: 12.5px;
+}
+.sp-offer-live-summary::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  background: var(--copper);
+  pointer-events: none;
+}
+
+.sp-offer-live-summary strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.sp-line-variance {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: max(11px, var(--text-min, 0px));
+  font-weight: 600;
+  margin-top: 4px;
+  justify-self: start;
+}
+
+.sp-line-variance[data-tone="good"] {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid var(--success-border);
+}
+
+.sp-line-variance[data-tone="high"] {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+}
+
+.sp-line-variance[data-tone="neutral"] {
+  background: var(--sand);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+/* --- Header Quick Theme Toggle Button --- */
+:is(.ad-app, .ws-app) header.wasla-top .ws-theme-toggle {
+  position: relative;
+  overflow: hidden;
+  color: var(--ink);
+}
+
+:is(.ad-app, .ws-app) header.wasla-top .ws-theme-toggle-icon {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+
+@media (max-width: 740px) {
+  :is(.ad-app, .ws-app) .ws-quick-reply-chip {
+    min-height: 44px;
+    padding: 8px 13px;
+    font-size: 12.5px;
+  }
+  .en-completion-range {
+    min-height: 44px !important;
+  }
+  .en-completion-step {
+    min-height: 44px;
+    min-width: 54px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+  }
+}
+
+/* --- External Links inside Detail Facts --- */
+:is(.ad-app, .ws-app) .ws-external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+:is(.ad-app, .ws-app) .ws-external-link:hover {
+  color: var(--accent-hover);
+}
+
+/* --- Quick Visual Polish Fixes for Table Cells & Dark Mode Logo --- */
+:is(.ad-app, .ws-app) dialog.ad-drawer .ad-detail-body .ad-table-wrap {
+  overflow-x: auto;
+}
+
+@container (min-width: 741px) {
+  :is(.ad-app, .ws-app) .ad-table-wrap td .wasla-link,
+  :is(.ad-app, .ws-app) .ad-table-wrap td .ad-cell-value:has(> .wasla-link) {
+    white-space: nowrap;
+  }
+}
+
+/* Clean transparent dark-mode logo integration across sidebar & headers */
+html[data-theme="dark"] .ad-brand img {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* --- Tactile Motion Choreography (only when user has not requested reduced motion) --- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Single clean page & section entrance stagger across all 5 portals.
+   * Sections are keyed by route, so this also acts as the in-app page transition. */
+  :is(.ad-app, .ws-app) :is(.wasla-stack, .cl-content, .ws-portal-content) > * {
+    animation: wasla-rise var(--dur-page) var(--ease-out) backwards;
+  }
+  :is(.ad-app, .ws-app) :is(.wasla-stack, .cl-content, .ws-portal-content) > *:nth-child(2) {
+    animation-delay: var(--stagger);
+  }
+  :is(.ad-app, .ws-app) :is(.wasla-stack, .cl-content, .ws-portal-content) > *:nth-child(3) {
+    animation-delay: calc(var(--stagger) * 2);
+  }
+  :is(.ad-app, .ws-app) :is(.wasla-stack, .cl-content, .ws-portal-content) > *:nth-child(4) {
+    animation-delay: calc(var(--stagger) * 3);
+  }
+  :is(.ad-app, .ws-app) :is(.wasla-stack, .cl-content, .ws-portal-content) > *:nth-child(n + 5) {
+    animation-delay: calc(var(--stagger) * 4);
+  }
+
+  /* Card and KPI lists settle in one after another, after their section has started to rise. */
+  :is(.ad-app, .ws-app) :is(.ad-metrics > a, .cl-kpis > a, .ws-portal-kpis > a, .ad-site-board > li, .cl-project-grid > *, .en-project-grid > *) {
+    animation: wasla-pop var(--dur-slow) var(--ease-out) backwards;
+    animation-delay: calc(var(--stagger) * 2);
+  }
+  :is(.ad-app, .ws-app) :is(.ad-metrics > a, .cl-kpis > a, .ws-portal-kpis > a, .ad-site-board > li, .cl-project-grid > *, .en-project-grid > *):nth-child(2) {
+    animation-delay: calc(var(--stagger) * 3);
+  }
+  :is(.ad-app, .ws-app) :is(.ad-metrics > a, .cl-kpis > a, .ws-portal-kpis > a, .ad-site-board > li, .cl-project-grid > *, .en-project-grid > *):nth-child(3) {
+    animation-delay: calc(var(--stagger) * 4);
+  }
+  :is(.ad-app, .ws-app) :is(.ad-metrics > a, .cl-kpis > a, .ws-portal-kpis > a, .ad-site-board > li, .cl-project-grid > *, .en-project-grid > *):nth-child(n + 4) {
+    animation-delay: calc(var(--stagger) * 5);
+  }
+  /* Past the first screenful the cards are simply there: a long board would otherwise run dozens of
+   * entrance animations at once, mostly below the fold where nobody sees them. */
+  :is(.ad-app, .ws-app) :is(.ad-site-board > li, .cl-project-grid > *, .en-project-grid > *):nth-child(n + 9) {
+    animation: none;
+  }
+
+  /* Buttons and chips: colour answers hover, a short press answers the click.
+   * Nothing lifts on hover; movement is kept for things that change. */
+  :is(.ad-app, .ws-app) :is(.wasla-primary, .ad-secondary, .wasla-icon, .ad-review-btn, .ws-quick-reply-chip, .cl-compare-card) {
+    transition:
+      background-color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      box-shadow var(--dur-base) ease,
+      transform var(--dur-fast) var(--ease-out);
+  }
+  :is(.ad-app, .ws-app) .ws-quick-reply-chip:active:not(:disabled) {
+    transform: scale(var(--press-scale));
+    transition-duration: var(--dur-press);
+  }
+  :is(.ad-app, .ws-app) :is(.wasla-primary, .ad-secondary, .wasla-icon, .ad-review-btn):active:not(:disabled) {
+    transform: scale(var(--press-scale));
+    transition-duration: var(--dur-press);
+  }
+
+  /* OpenLink & Review button arrow micro-glide */
+  :is(.ad-app, .ws-app) .wasla-link svg,
+  :is(.ad-app, .ws-app) .ad-review-btn svg {
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+  :is(.ad-app, .ws-app) .wasla-link:hover svg {
+    transform: translate(2px, -2px);
+  }
+  :is(.ad-app, .ws-app) .wasla-link:dir(rtl):hover svg {
+    transform: scaleX(-1) translate(2px, -2px);
+  }
+  :is(.ad-app, .ws-app) .ad-review-btn:hover svg {
+    transform: translateX(3px);
+  }
+  :is(.ad-app, .ws-app) .ad-review-btn:dir(rtl):hover svg {
+    transform: scaleX(-1) translateX(3px);
+  }
+
+  /* KPI cards: cleanly clipped top accent stripe inside border-radius (NEVER escapes corners!) */
+  :is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a {
+    isolation: isolate;
+    transition:
+      background-color var(--dur-base) ease,
+      transform var(--dur-base) var(--ease-out),
+      box-shadow var(--dur-base) ease,
+      border-color var(--dur-base) ease;
+  }
+  :is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 3px;
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+    background: var(--copper);
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform var(--dur-base) var(--ease-out);
+    pointer-events: none;
+  }
+  :is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a:hover::after {
+    transform: scaleX(1);
+  }
+  .ad-app .ad-metrics > a > svg:first-of-type {
+    transition: transform var(--dur-base) var(--ease-out), color var(--dur-base) ease;
+  }
+  .ad-app .ad-metrics > a:hover > svg:first-of-type {
+    transform: translate(2px, -2px);
+    color: var(--accent);
+  }
+  .ad-app:dir(rtl) .ad-metrics > a:hover > svg:first-of-type {
+    transform: scaleX(-1) translate(2px, -2px);
+  }
+
+  /* Project cards, Action list rows, Review rows, Schedule rows, Priority card */
+  :is(.ad-app, .ws-app) :is(.ad-site-board > li, .cl-project, .en-project) {
+    transition:
+      border-color var(--dur-base) ease,
+      box-shadow var(--dur-base) ease;
+  }
+  :is(.ad-app, .ws-app) :is(.ad-site-board > li, .cl-project, .en-project):hover {
+    border-color: color-mix(in srgb, var(--copper) 65%, var(--line));
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  /* Review queue row inset copper hover highlight (never protrudes past card edges) */
+  .ad-app .ad-review-row {
+    transition: background-color var(--dur-fast) ease, box-shadow var(--dur-base) ease;
+  }
+  .ad-app .ad-review-row:hover {
+    box-shadow: inset 3px 0 0 var(--copper);
+  }
+  .ad-app:dir(rtl) .ad-review-row:hover {
+    box-shadow: inset -3px 0 0 var(--copper);
+  }
+
+  :is(.ad-app, .ws-app) :is(.cl-action-list, .en-action-list, .ad-schedule ul) button {
+    transition:
+      background-color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease,
+      transform var(--dur-base) var(--ease-out);
+  }
+  :is(.ad-app, .ws-app) :is(.cl-action-list, .en-action-list, .ad-schedule ul) button svg:last-child {
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+  :is(.ad-app, .ws-app) :is(.cl-action-list, .en-action-list, .ad-schedule ul) button:hover svg:last-child {
+    transform: translateX(3px);
+  }
+  :is(.ad-app, .ws-app) :is(button.ws-brief-priority, .cl-next-visit) {
+    transition:
+      background-color var(--dur-fast) ease,
+      box-shadow var(--dur-base) ease;
+  }
+  :is(.ad-app, .ws-app) :is(button.ws-brief-priority, .cl-next-visit) > svg:last-child {
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+  :is(.ad-app, .ws-app) :is(button.ws-brief-priority, .cl-next-visit):hover > svg:last-child {
+    transform: translateX(3px);
+  }
+
+  /* Smooth sidebar navigation & accordion transitions */
+  .cl-app,
+  .ws-portal {
+    transition: grid-template-columns var(--dur-slow) var(--ease-out);
+  }
+  :is(.ad-app, .ws-app) :is(.wasla-group > svg:last-child, .cl-collapse svg, .ws-portal-collapse svg) {
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+  :is(.ad-app, .ws-app) :is(.cl-nav-group, .ws-portal-nav-group, .ad-nav-main, .ad-children) a {
+    transition:
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      transform var(--dur-fast) var(--ease-out);
+  }
+  :is(.ad-app, .ws-app) :is(.cl-nav-group, .ws-portal-nav-group) a svg {
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  :is(.ad-app, .ws-app) :is(.cl-nav-group, .ws-portal-nav-group) a:not([aria-current]):hover svg {
+    transform: translateX(2px);
+  }
+  :is(.ad-app, .ws-app):dir(rtl) :is(.cl-nav-group, .ws-portal-nav-group) a:not([aria-current]):hover svg {
+    transform: translateX(-2px);
+  }
+  :is(.ad-app, .ws-app):dir(rtl) .ad-report-fill {
+    transform-origin: right center;
+  }
+
+  /* The bell dot rings twice when new activity arrives, then stays still. */
+  :is(.ad-app, .ws-app) .ad-bell i {
+    overflow: visible;
+  }
+  :is(.ad-app, .ws-app) .ad-bell i::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent);
+    opacity: 0;
+    animation: ws-bell-pulse 1.6s var(--ease-out) 2;
+    pointer-events: none;
+  }
+
+  /* Pop-in for dropdowns, search results, and profile menu */
+  :is(.ad-app, .ws-app) :is(.ws-select-menu, .ad-search-results, .ad-profile[open] > div) {
+    animation: ws-popover-enter var(--dur-fast) var(--ease-out);
+    transform-origin: top right;
+  }
+  :is(.ad-app, .ws-app):dir(rtl) :is(.ws-select-menu, .ad-search-results, .ad-profile[open] > div) {
+    transform-origin: top left;
+  }
+
+  /* Inline status lines. The admin toast and portal notice banner animate in and out with motion/react. */
+  :is(.ad-app, .ws-app) :is(.cl-status > p, .ws-portal-status > p) {
+    animation: ws-toast-enter var(--dur-slow) var(--ease-out);
+  }
+
+  /* Inset copper row hover indicator in data tables (mathematically bounded inside every cell!) */
+  @container (min-width: 741px) {
+    :is(.ad-app, .ws-app) .ad-table-wrap tbody tr td:first-child {
+      transition: background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+    }
+    :is(.ad-app, .ws-app) .ad-table-wrap tbody tr:hover td:first-child {
+      box-shadow: inset 3px 0 0 var(--copper);
+    }
+    :is(.ad-app, .ws-app):dir(rtl) .ad-table-wrap tbody tr:hover td:first-child {
+      box-shadow: inset -3px 0 0 var(--copper);
+    }
+  }
+
+  @keyframes ws-bell-pulse {
+    0% { opacity: 0.85; transform: scale(0.95); }
+    75%, 100% { opacity: 0; transform: scale(1.65); }
+  }
+
+  @keyframes ws-popover-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.975);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes ws-toast-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* --- Touch screens: no sticky hover lifts; press feedback still applies --- */
+@media (hover: none) {
+  :is(.ad-app, .ws-app) :is(
+    .ws-quick-reply-chip,
+    .cl-compare-card,
+    .wasla-primary,
+    .ad-secondary,
+    .ad-review-btn,
+    .ad-metrics > a,
+    .ad-site-board > li,
+    .cl-project,
+    .en-project,
+    button.ws-brief-priority,
+    .cl-next-visit
+  ):hover:not(:active) {
+    transform: none;
+  }
+  :is(.ad-app, .ws-app) :is(.ad-metrics, .cl-kpis, .ws-portal-kpis) > a:hover :is(.ad-metric-icon, .cl-kpi-icon, .ws-portal-kpi-icon),
+  :is(.ad-app, .ws-app) :is(.wasla-link, .ad-review-btn, .ad-metrics > a, button.ws-brief-priority, .cl-next-visit):hover svg,
+  :is(.ad-app, .ws-app) :is(.cl-action-list, .en-action-list, .ad-schedule ul) button:hover svg:last-child,
+  :is(.ad-app, .ws-app) :is(.cl-nav-group, .ws-portal-nav-group) a:hover svg {
+    transform: none;
+  }
+}
+
+/* --- Transfer journey: a stage reached while you watch is drawn in from where the last one ended --- */
+.ad-app .ad-journey li[data-advanced] {
+  position: relative;
+  border-top-color: var(--line);
+}
+
+.ad-app .ad-journey li[data-advanced]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -3px;
+  height: 3px;
+  background: var(--progress-fill);
+  transform-origin: left center;
+}
+
+.ad-app:dir(rtl) .ad-journey li[data-advanced]::before {
+  transform-origin: right center;
+}
+
+.ad-app .ad-journey li[data-advanced][aria-current]::before {
+  background: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ad-app .ad-journey li[data-advanced]::before {
+    animation: ws-journey-draw 420ms var(--ease-out) var(--advance-delay, 0ms) backwards;
+  }
+
+  .ad-app .ad-journey li[data-advanced][aria-current] {
+    animation: wasla-fade var(--dur-base) ease calc(var(--advance-delay, 0ms) + 300ms) backwards;
+  }
+
+  @keyframes ws-journey-draw {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+}
+
+/* --- All clear: emptying a queue draws one check, once --- */
+:is(.ad-app, .ws-app) .ws-all-clear[data-cleared] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+:is(.ad-app, .ws-app) .ws-all-clear-check {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ad-app, .ws-app) .ws-all-clear-check :is(circle, path) {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: ws-draw-stroke 520ms var(--ease-out) forwards;
+  }
+
+  :is(.ad-app, .ws-app) .ws-all-clear-check path {
+    animation-delay: 380ms;
+    animation-duration: 320ms;
+  }
+
+  :is(.ad-app, .ws-app) .ws-all-clear[data-cleared] {
+    animation: wasla-fade var(--dur-base) ease;
+  }
+
+  @keyframes ws-draw-stroke {
+    to { stroke-dashoffset: 0; }
+  }
+}
+
+/* --- Chat: a sent bubble grows from its own corner, next to the compose bar --- */
+.cl-message-list li[data-sent="true"] {
+  transform-origin: bottom right;
+}
+
+:dir(rtl) .cl-message-list li[data-sent="true"] {
+  transform-origin: bottom left;
+}
+
+/* --- Phone bottom bar: the highlight slides to the destination you tapped --- */
+@media (max-width: 650px) {
+  :is(.ad-app, .ws-app) .ws-phone-nav a:has(> .ws-nav-marker) {
+    isolation: isolate;
+  }
+
+  :is(.ad-app, .ws-app) .ws-phone-nav .ws-nav-marker {
+    inset: 4px auto auto calc(50% - 22px);
+    width: 44px;
+    height: 26px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+  }
+
+  :is(.ad-app, .ws-app) .ws-phone-nav a:has(> .ws-nav-marker) svg {
+    background: transparent;
+  }
+}
+
+/* --- Filter panels on small screens unfold from their toggle instead of popping in --- */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ad-filters, .cl-filter-options, .ws-portal-filter-options) {
+    transition:
+      opacity var(--dur-base) ease,
+      transform var(--dur-base) var(--ease-out),
+      display var(--dur-base) allow-discrete;
+  }
+
+  @starting-style {
+    :is(.ad-filters[data-expanded="true"], .cl-filter-options[data-open="true"], .ws-portal-filter-options[data-open="true"]) {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+}
+
+/* --- Sidebar: one marker glides from the page you left to the page you opened --- */
+:is(.ad-app, .ws-app) :is(.ad-nav-main, .ad-children, .cl-nav-group, .ws-portal-nav-group) a:has(> .ws-nav-marker) {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+
+:is(.ad-app, .ws-app) .ws-nav-marker {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--surface);
+  pointer-events: none;
+}
+
+/* --- Landing: after jumping to a section, its edge lights once so the eye finds where it arrived --- */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ad-app, .ws-app) :is(section, .wasla-panel):is([data-landed], :target) {
+    animation: ws-landing 1400ms var(--ease-out) 320ms backwards;
+  }
+
+  @keyframes ws-landing {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--copper) 0%, transparent); }
+    18% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--copper) 70%, transparent); }
+    100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--copper) 0%, transparent); }
+  }
+}
+
+/* --- Drawers follow a finger sideways; vertical scrolling stays with the browser --- */
+:is(.ad-app, .ws-app) dialog.ad-drawer {
+  touch-action: pan-y;
+}
+
+/* --- Decisions: a resolved request keeps its row, stamped, until the person sees it leave --- */
+.ad-app .ad-queue,
+.ad-app .ad-queue-page {
+  position: relative;
+}
+
+.ad-app .ad-review-row[data-settled] {
+  background: var(--surface-subtle);
+}
+
+.ad-app .ad-review-row[data-settled] .ad-request,
+.ad-app .ad-review-row[data-settled] > span:nth-child(2),
+.ad-app .ad-review-row[data-settled] > span:nth-child(3) {
+  opacity: 0.55;
+  transition: opacity var(--dur-slow) ease;
+}
+
+/* Same idea in every portal's tables and action lists. */
+:is(.ad-app, .ws-app) :is(tr, li)[data-settled] {
+  background: var(--surface-subtle);
+}
+
+:is(.ad-app, .ws-app) tr[data-settled] td:not(:last-child) .ad-cell-value,
+:is(.ad-app, .ws-app) li[data-settled] button > span:not(:last-child) {
+  opacity: 0.55;
+  transition: opacity var(--dur-slow) ease;
+}
+
+/* A row created from a form is marked at its leading edge, then the mark fades. */
+:is(.ad-app, .ws-app) tr td,
+:is(.ad-app, .ws-app) :is(.cl-action-list, .en-action-list) li {
+  transition: box-shadow 900ms ease, background-color 900ms ease;
+}
+
+:is(.ad-app, .ws-app) tr[data-fresh] td {
+  background: color-mix(in srgb, var(--copper) 9%, transparent);
+  transition-duration: var(--dur-fast);
+}
+
+:is(.ad-app, .ws-app) tr[data-fresh] td:first-child {
+  box-shadow: inset 3px 0 0 var(--copper);
+}
+
+:is(.ad-app, .ws-app):dir(rtl) tr[data-fresh] td:first-child {
+  box-shadow: inset -3px 0 0 var(--copper);
+}
+
+:is(.ad-app, .ws-app) .ws-settled-note,
+.ad-app .ad-settled-note {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  color: var(--success-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* --- Progress: newly recorded work is hatched like fresh pour until it is read --- */
+:is(.ad-app, .ws-app) .ws-progress-gain {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--copper) 85%, transparent) 0 3px,
+    color-mix(in srgb, var(--copper) 45%, transparent) 3px 6px
+  );
+}
+
+:is(.ad-app, .ws-app) .ad-progress > span:has(> .ws-progress-gain-label) {
+  white-space: nowrap;
+}
+
+:is(.ad-app, .ws-app) .ws-progress-gain-label {
+  margin-inline-start: 4px;
+  color: var(--copper);
+  font-size: 0.8em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Numbers that just changed carry a short highlight so the eye finds them --- */
+:is(.ad-app, .ws-app) .ws-number {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+  transition: background-color 600ms ease, box-shadow 600ms ease;
+}
+
+:is(.ad-app, .ws-app) .ws-number[data-trend] {
+  background: color-mix(in srgb, var(--copper) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--copper) 18%, transparent);
+  transition-duration: var(--dur-fast);
+}
+
+/* The amount that just moved ("−12 t"), shown beside a balance while it settles. */
+:is(.ad-app, .ws-app) .ws-number-delta {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--copper) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ad-app, .ws-app) .ws-number-delta {
+    animation: ws-delta-float 2400ms var(--ease-out) forwards;
+  }
+
+  @keyframes ws-delta-float {
+    0% { opacity: 0; transform: translateY(6px); }
+    12% { opacity: 1; transform: translateY(0); }
+    80% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-4px); }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A badge whose value changed lands like a stamp: one firm press, no bounce loop. */
+  :is(.ad-app, .ws-app) .ad-badge[data-changed] {
+    animation: ws-badge-stamp 380ms var(--ease-out);
+  }
+
+  @keyframes ws-badge-stamp {
+    0% { opacity: 0; transform: scale(1.35) rotate(-4deg); }
+    55% { opacity: 1; transform: scale(0.96) rotate(0deg); }
+    100% { opacity: 1; transform: none; }
+  }
+
+  .ad-app .ad-review-row[data-settled] .ad-settled-note {
+    animation: wasla-fade var(--dur-base) ease 160ms backwards;
+  }
+
+  :is(.ad-app, .ws-app) .ws-progress-gain-label {
+    animation: wasla-fade var(--dur-base) ease 250ms backwards;
+  }
+
+  /* Topping out: the one celebration in WASLA. When a bar reaches 100%, a single beam of light
+   * crosses the finished structure and the figure is set in place. It plays once, only on the change. */
+  :is(.ad-app, .ws-app) .ad-progress[data-topped-out] .ws-progress-fill::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 55%) 50%, transparent 100%);
+    opacity: 0;
+    animation: ws-topping-out-beam 900ms var(--ease-in-out) 650ms;
+  }
+
+  :is(.ad-app, .ws-app):dir(rtl) .ad-progress[data-topped-out] .ws-progress-fill::after {
+    animation-name: ws-topping-out-beam-rtl;
+  }
+
+  :is(.ad-app, .ws-app) .ad-progress[data-topped-out] > span {
+    animation: ws-badge-stamp 420ms var(--ease-out) 600ms backwards;
+    color: var(--success-text);
+  }
+
+  @keyframes ws-topping-out-beam {
+    from { transform: translateX(-100%); opacity: 1; }
+    80% { opacity: 1; }
+    to { transform: translateX(250%); opacity: 0; }
+  }
+
+  @keyframes ws-topping-out-beam-rtl {
+    from { transform: translateX(100%); opacity: 1; }
+    80% { opacity: 1; }
+    to { transform: translateX(-250%); opacity: 0; }
+  }
+}
+
+/* Wrapper that animates the notice banner's space open and closed. */
+:is(.ad-app, .ws-app) .ws-notice-slot {
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 8px;
+}

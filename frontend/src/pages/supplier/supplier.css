@@ -1,0 +1,83 @@
+/* This stylesheet defines Supplier portal briefing cards, offer lines and responsive layout rules. */
+
+.sp-briefing > img.ws-briefing-bg { object-position: 70% 35%; }
+
+.sp-catalog-search { padding: 0 clamp(12px, 2vw, 21px) 16px; }
+.sp-app .sp-catalog-search input { width: min(100%, 22rem); }
+
+.sp-briefing-copy > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--nav-focus);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sp-briefing-copy > span::before { content: ""; width: 20px; height: 2px; background: var(--copper); }
+.sp-briefing-copy h1 { margin: 10px 0; color: var(--nav-text); }
+.sp-briefing-copy p { max-width: 50ch; margin-bottom: 14px; color: var(--nav-dim); font-size: 13px; }
+.sp-briefing .ad-secondary {
+  background: rgb(255 255 255 / 6%);
+  border-color: #ffffff4d;
+  color: var(--nav-text);
+}
+.sp-briefing .ad-secondary:hover:not(:disabled) {
+  background: var(--nav-hover);
+  border-color: #ffffff80;
+}
+
+.sp-overview-grid {
+  display: grid;
+  gap: 18px;
+}
+
+.sp-offer-lines {
+  display: grid;
+  gap: 10px;
+}
+.sp-offer-line {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.sp-offer-line > div:first-child { display: grid; gap: 2px; }
+.sp-offer-line > div:first-child small { color: var(--muted); font-size: 12px; }
+
+.sp-readonly-note {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sp-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sp-identity .ws-portal-avatar { width: 44px; height: 44px; }
+.sp-text-link { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: 12px; font-weight: 600; text-decoration: none; }
+.sp-text-link:hover { text-decoration: underline; }
+
+@media (max-width: 740px) {
+  .sp-app .sp-text-link { min-height: 44px; min-width: 44px; }
+}
+
+.sp-review-lines { margin: 0; }
+.sp-review-lines > div { padding-block: .6rem; border-bottom: 1px solid var(--line); }
+.sp-review-lines dt { font-weight: 600; }
+.sp-review-lines dd { margin: .25rem 0 0; }
+.sp-app:dir(rtl) .sp-text-link svg { transform: scaleX(-1); }
+
+.sp-order-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sp-order-steps li {
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sp-order-steps li[data-state="done"] { border-color: var(--accent); color: var(--accent); }
+.sp-order-steps li[data-state="current"] { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: 600; }

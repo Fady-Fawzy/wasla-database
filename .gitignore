@@ -1,0 +1,35 @@
+# Keeps local configuration, generated outputs, and credentials out of Git.
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.pfx
+*.p12
+*.key
+*.pem
+appsettings.*.local.json
+appsettings.Local.json
+appsettings.Development.json
+*.mdf
+*.ldf
+*.bak
+*.log
+
+# Local report exports and verification sessions
+/output/
+/tmp/
+/.playwright-mcp/
+
+# Test coverage, TypeScript build caches, local DB data, and OS artifacts
+coverage/
+*.tsbuildinfo
+pgdata/
+postgres-data/
+.DS_Store
+Thumbs.db

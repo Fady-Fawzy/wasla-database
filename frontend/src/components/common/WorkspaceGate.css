@@ -1,0 +1,159 @@
+/* This stylesheet centers standalone access, status, 403 and 404 cards cleanly across viewports. */
+.ws-gate {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(16px, 4vw, 40px);
+}
+
+.ws-gate-card {
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+  width: min(560px, 100%);
+  padding: clamp(22px, 3.2vw, 34px);
+  display: grid;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+.ws-gate-card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--copper);
+  pointer-events: none;
+}
+
+.ws-gate-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ws-gate-brand img {
+  display: block;
+  width: 48px;
+  height: 40px;
+  object-fit: cover;
+  mix-blend-mode: multiply;
+}
+html[data-theme="dark"] .ws-gate-brand img {
+  mix-blend-mode: normal;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.ws-gate-card h1 {
+  font-size: clamp(19px, 4.8vw, 26px);
+  line-height: 1.2;
+}
+
+.ws-gate-card p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.ws-gate-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+
+.ws-gate-card .ws-gate-detail {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.ws-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.ws-gate-actions .wasla-primary,
+.ws-gate-actions .ad-secondary {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.ws-nested-action {
+  justify-self: start;
+  align-self: start;
+  width: fit-content;
+  text-decoration: none;
+}
+
+@media (max-width: 420px) {
+  .ws-gate-actions {
+    flex-direction: column;
+  }
+
+  .ws-gate-actions > * {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (forced-colors: active) {
+  .ws-gate-brand img {
+    mix-blend-mode: normal;
+    background: #fffdf8;
+    border-radius: 4px;
+    forced-color-adjust: none;
+  }
+}
+
+/* --- Motion: status cards rise in; the loading card waits a beat and shows a working bar --- */
+@media (prefers-reduced-motion: no-preference) {
+  .ws-gate-card {
+    animation: wasla-pop var(--dur-slow) var(--ease-out) backwards;
+  }
+
+  /* Fast checks finish before the card shows, so there is no flash of "Checking access". */
+  .ws-gate[data-kind="loading"] .ws-gate-card {
+    animation: wasla-pop var(--dur-slow) var(--ease-out) 220ms backwards;
+  }
+
+  .ws-gate[data-kind="loading"] .ws-gate-card::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 40%;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: wasla-indeterminate 1.3s var(--ease-in-out) infinite;
+    pointer-events: none;
+  }
+
+  .ws-gate:dir(rtl)[data-kind="loading"] .ws-gate-card::after {
+    animation-direction: reverse;
+  }
+}
+
+@media (forced-colors: active) {
+  .ws-gate[data-kind="loading"] .ws-gate-card::after {
+    content: none;
+  }
+}
