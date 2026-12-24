@@ -185,3 +185,7 @@ Open <http://localhost:5173> and sign in with the administrator you created.
 > The integration tests empty the database in `TEST_DATABASE_URL` before they run. Never point it at data you need.
 
 GitHub Actions builds both parts and runs the unit and frontend tests on every push to `main`.
+
+## Deployment
+
+The repository is connected to Vercel: every push to `main` builds the site and publishes it to <https://wasla.lol>. Database changes are applied separately, as described in [database/README.md](database/README.md).
