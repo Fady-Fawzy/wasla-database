@@ -104,8 +104,10 @@ test("Client and Supplier sign-up follow SQL constraints and Applicant payloads 
   const clientReg = await authService.registerClient({
     name: "Salma Tarek", email: "salma@example.com", password: "Password123", phone: "+201001119999", address: "Heliopolis, Cairo",
   }, opts);
-  assert.equal(clientReg.accStatus, "Pending");
+  assert.equal(clientReg.accStatus, "Active");
   assert.equal(clientReg.role, "Client");
+  const clientSignIn = await authService.signIn({ email: "salma@example.com", password: "Password123", ...opts });
+  assert.equal(clientSignIn.user.role, "Client");
 
   await assert.rejects(
     () => authService.registerSupplier({
@@ -120,7 +122,7 @@ test("Client and Supplier sign-up follow SQL constraints and Applicant payloads 
   assert.equal(supReg.accStatus, "Pending");
   assert.equal(supReg.role, "Supplier");
 
-  // Pending registrations require Admin activation before sign-in works.
+  // Supplier registrations still require Admin activation before sign-in works.
   await assert.rejects(() => authService.signIn({ email: "sales@deltaconcrete.example", password: "Password123", ...opts }), /Pending/);
   await accountService.updateAccountStatus(supReg.userId, "Active", opts);
   const activated = await authService.signIn({ email: "sales@deltaconcrete.example", password: "Password123", ...opts });

@@ -21,7 +21,7 @@ const SUBMIT_LABELS = {
 };
 // Used only when onSubmit doesn't return its own message.
 const DEFAULT_SUCCESS = {
-  Client: "Client registration submitted with Pending status.",
+  Client: "Your account is ready. Sign in to continue.",
   Supplier: "Supplier registration submitted with Pending status.",
   Applicant: "Your application was received. Your account is pending administrator approval.",
 };
@@ -482,7 +482,9 @@ export default function SignUpForm({ onSubmit, selectedAccountType = "", onSelec
           </>
         )}
         <p className="signup-hint">
-          New registrations start in <strong>Pending</strong> status until reviewed by a WASLA Administrator.
+          {accountType === "Client"
+            ? "Your account is ready to use as soon as you create it."
+            : <>New registrations start in <strong>Pending</strong> status until reviewed by a WASLA Administrator.</>}
         </p>
 
         <details className="signup-additional">

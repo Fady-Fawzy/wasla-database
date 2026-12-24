@@ -4,6 +4,7 @@ import type { AppEnv } from "../../config/env.js";
 import type { Database } from "../../config/database.js";
 import { assertCanUseWorkspace, readCookie, requireAuth } from "../../middleware/authenticate.js";
 import { validateRequest } from "../../middleware/validate.js";
+import type { AccountStatus } from "../../shared/constants/domain.js";
 import { NotFoundError, UnauthorizedError, ValidationError } from "../../shared/errors/app-error.js";
 import { createAccount, findAccountByEmail, findAccountById, toAccountDto, updateOwnPassword, updateOwnProfile, type NewSubtype } from "../users/account-repository.js";
 import { changePasswordBody, registerClientBody, registerEngineerBody, registerSupplierBody, registerWorkerBody, signInBody, updateProfileBody } from "./auth.schemas.js";
@@ -78,14 +79,15 @@ export function createAuthRouter({ env, getDb, limiter = new SignInLimiter() }: 
     }
   });
 
-  /** Public registration always creates a Pending account that an administrator must activate. */
-  async function register(body: RegisterBody, subtype: NewSubtype): Promise<{ userId: number; accStatus: "Pending"; role: NewSubtype["role"] }> {
+  /** Clients can sign in as soon as they register. Every other public registration is Pending until an administrator activates it. */
+  async function register(body: RegisterBody, subtype: NewSubtype): Promise<{ userId: number; accStatus: AccountStatus; role: NewSubtype["role"] }> {
+    const accStatus: AccountStatus = subtype.role === "Client" ? "Active" : "Pending";
     const userId = await createAccount(
       getDb(),
-      { name: body.name, email: body.email, phone: body.phone, passwordHash: await hashPassword(body.password), status: "Pending" },
+      { name: body.name, email: body.email, phone: body.phone, passwordHash: await hashPassword(body.password), status: accStatus },
       subtype,
     );
-    return { userId, accStatus: "Pending", role: subtype.role };
+    return { userId, accStatus, role: subtype.role };
   }
 
   // AUTH-002

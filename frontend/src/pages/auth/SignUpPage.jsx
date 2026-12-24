@@ -1,10 +1,13 @@
 // Routes public sign-up to Client, Supplier or job-applicant (Worker/Engineer) registration.
+import { useNavigate } from "react-router";
 import { useAuth } from "../../context/AuthContext";
+import { resolveHomeRoute } from "../../routes/routeAccess";
 import SignUpForm from "../../components/auth/SignUpForm";
 import "./SignUpPage.css";
 
 export default function SignUpPage({ onSignUp, selectedAccountType, onSelectAccountType, onFormProgress }) {
   const auth = useAuth();
+  const navigate = useNavigate();
 
   async function handleSignUp(details) {
     if (typeof onSignUp === "function") {
@@ -18,9 +21,15 @@ export default function SignUpPage({ onSignUp, selectedAccountType, onSelectAcco
     }
     if (details.type === "Client") {
       await auth.registerClient(details);
-      return {
-        message: "Client account submitted. Your registration is pending administrator activation.",
-      };
+      // A client account is active at once, so go straight into the portal. If only this sign-in fails,
+      // the account still exists: say so instead of reporting a failed registration.
+      try {
+        const { user } = await auth.signIn({ email: details.email, password: details.password });
+        navigate(resolveHomeRoute(user), { replace: true });
+      } catch {
+        return { message: "Your account is ready. Sign in to continue." };
+      }
+      return null;
     }
     if (details.type === "Supplier") {
       await auth.registerSupplier(details);

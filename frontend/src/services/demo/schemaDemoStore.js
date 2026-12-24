@@ -320,12 +320,12 @@ export function createSchemaDemoStore({ environment } = {}) {
           Uphone_number: clean.phone,
           Uemail: clean.email,
           Ucreation_date: new Date().toISOString().slice(0, 19) + "Z",
-          Uacc_status: "Pending",
+          Uacc_status: "Active",
         });
         draft.clients.push({ User_ID: createdUserId, Caddress: clean.address });
         return draft;
       });
-      return { snapshot: snap, userId: createdUserId, accStatus: "Pending", role: "Client" };
+      return { snapshot: snap, userId: createdUserId, accStatus: "Active", role: "Client" };
     },
     registerApplicant(position, clean) {
       let createdUserId = null;

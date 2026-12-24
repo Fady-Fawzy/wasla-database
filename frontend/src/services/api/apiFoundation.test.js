@@ -155,7 +155,7 @@ test("API mode domain services build exact requests, map DTOs and never fall bac
   await assert.rejects(() => taskService.listTasks({ mode: "api", environment: PROD_ENV, client }), PendingBackendError);
 });
 
-test("dev-preview domain services enforce Pending->Active onboarding, single Task_ID and non-reserved transfer stock updates", async () => {
+test("dev-preview domain services let a new client sign in at once and enforce single Task_ID and non-reserved transfer stock updates", async () => {
   resetDevPreviewStore();
   const customStore = createSchemaDemoStore({ environment: DEV_ENV });
   const opts = { mode: "dev-preview", environment: DEV_ENV, customStore };
@@ -163,11 +163,8 @@ test("dev-preview domain services enforce Pending->Active onboarding, single Tas
   const reg = await authService.registerClient({
     name: "Horizon Builders", email: "horizon@example.com", password: "Password123", address: "5th Settlement, New Cairo",
   }, opts);
-  assert.equal(reg.accStatus, "Pending");
+  assert.equal(reg.accStatus, "Active");
 
-  await assert.rejects(() => authService.signIn({ email: "horizon@example.com", password: "Password123", ...opts }), /Only Active accounts/);
-
-  await accountService.updateAccountStatus(reg.userId, "Active", opts);
   const signedIn = await authService.signIn({ email: "horizon@example.com", password: "Password123", ...opts });
   assert.equal(signedIn.user.role, "Client");
 

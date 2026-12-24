@@ -52,13 +52,13 @@ describe.skipIf(!testDatabaseUrl)("auth & authorization (PostgreSQL integration)
     return agent;
   }
 
-  it("registers a client as Pending and blocks sign-in until an admin activates it", async () => {
+  it("registers a client as Active, so it can sign in at once", async () => {
     const reg = await request(app)
       .post("/api/v1/auth/register/client")
       .set("Origin", ORIGIN)
       .send({ name: "Salma Tarek", email: "Salma@Example.com", password: PASSWORD, phone: "", address: "Heliopolis" });
     expect(reg.status).toBe(201);
-    expect(reg.body).toEqual({ userId: 1, accStatus: "Pending", role: "Client" });
+    expect(reg.body).toEqual({ userId: 1, accStatus: "Active", role: "Client" });
 
     const dup = await request(app)
       .post("/api/v1/auth/register/client")
@@ -67,22 +67,36 @@ describe.skipIf(!testDatabaseUrl)("auth & authorization (PostgreSQL integration)
     expect(dup.status).toBe(409);
     expect(dup.body.code).toBe("EMAIL_TAKEN");
 
-    const pending = await request(app).post("/api/v1/auth/sign-in").set("Origin", ORIGIN).send({ email: "salma@example.com", password: PASSWORD });
-    expect(pending.status).toBe(403);
-    expect(pending.body).toMatchObject({ code: "ACCOUNT_PENDING", accStatus: "Pending" });
-    expect(pending.headers["set-cookie"]).toBeUndefined();
-
-    await seedAdmin();
-    const admin = await signedIn("admin@wasla.test");
-    const activate = await admin.patch("/api/v1/accounts/1/status").set("Origin", ORIGIN).send({ status: "Active" });
-    expect(activate.status).toBe(200);
-    expect(activate.body).toMatchObject({ userId: 1, accStatus: "Active", role: "Client", client: { address: "Heliopolis" } });
-
     const clientAgent = await signedIn("salma@example.com");
     const me = await clientAgent.get("/api/v1/auth/me");
     expect(me.status).toBe(200);
     expect(me.body).toMatchObject({ email: "salma@example.com", role: "Client", accStatus: "Active" });
     expect(me.body).not.toHaveProperty("Upassword");
+    // Active from the start, but still only a client.
+    expect((await clientAgent.get("/api/v1/accounts")).status).toBe(403);
+  });
+
+  it("registers everyone else as Pending and blocks sign-in until an admin activates it", async () => {
+    const register = (role: string, email: string, extra: object) =>
+      request(app).post(`/api/v1/auth/register/${role}`).set("Origin", ORIGIN).send({ name: "New Account", email, password: PASSWORD, ...extra });
+    const supplier = await register("supplier", "sales@delta.test", { taxRegNo: "TAX-1", address: "Badr City" });
+    const worker = await register("worker", "worker@apply.test", { skills: "Tiling" });
+    const engineer = await register("engineer", "engineer@apply.test", { specialization: "Structural", yearsOfExp: 4 });
+    expect([supplier, worker, engineer].map((r) => [r.status, r.body.accStatus])).toEqual([[201, "Pending"], [201, "Pending"], [201, "Pending"]]);
+
+    for (const email of ["sales@delta.test", "worker@apply.test", "engineer@apply.test"]) {
+      const pending = await request(app).post("/api/v1/auth/sign-in").set("Origin", ORIGIN).send({ email, password: PASSWORD });
+      expect(pending.status).toBe(403);
+      expect(pending.body).toMatchObject({ code: "ACCOUNT_PENDING", accStatus: "Pending" });
+      expect(pending.headers["set-cookie"]).toBeUndefined();
+    }
+
+    await seedAdmin();
+    const admin = await signedIn("admin@wasla.test");
+    const activate = await admin.patch(`/api/v1/accounts/${supplier.body.userId}/status`).set("Origin", ORIGIN).send({ status: "Active" });
+    expect(activate.status).toBe(200);
+    expect(activate.body).toMatchObject({ accStatus: "Active", role: "Supplier" });
+    await signedIn("sales@delta.test");
   });
 
   it("issues an HttpOnly cookie, restores the session, and signs out", async () => {
