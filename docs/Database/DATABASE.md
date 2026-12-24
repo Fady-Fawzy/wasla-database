@@ -1,6 +1,6 @@
 # WASLA database reference
 
-The database runs on PostgreSQL. The table names and columns follow the original design in [schema.txt](../../schema.txt), and the diagrams are in [Entities](../../Entities.drawio.svg), [ER](../../ER.drawio.svg) and [Schema](../../Schema.drawio.svg).
+The database runs on PostgreSQL. The table names and columns follow the original design in [schema.txt](../../schema.txt), and the diagrams are in [Entities](../diagrams/Entities.drawio.svg), [ER](../diagrams/ER.drawio.svg) and [Schema](../diagrams/Schema.drawio.svg).
 
 ## Schemas
 
@@ -49,6 +49,7 @@ Every account is one row in `UserAccount` and one row in exactly one of `Adminis
 | `0005_client_inspection_booking.sql` | Four `SiteInspection` columns accept NULL, so a client can book before a project exists |
 | `0006_drop_admin_department.sql` | Removes the administrator's department |
 | `0007_drop_supplier_rating.sql` | Removes the supplier's rating |
+| `0008_performance_indexes.sql` | Adds 37 indexes for the lists and lookups the site runs most |
 
 `portal.supplier_catalog` is created by `backend/scripts/preview-catalog.sql`.
 

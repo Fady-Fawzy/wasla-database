@@ -74,6 +74,7 @@ tests/           Unit and integration tests
 | `payments` | Client and supplier payments |
 | `messages`, `complaints` | Communication |
 | `reports` | Statistics and management reports |
+| `workspace` | Everything a portal needs when it opens, in one request |
 
 ## Supplier price list
 

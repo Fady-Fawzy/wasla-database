@@ -1,5 +1,6 @@
 # Module: `material-movement`
 
+- **Design:** [docs/Material-Movement/DESIGN.md](../../../../docs/Material-Movement/DESIGN.md)
 - **Endpoints:** `GET /material-movements/suggestions`, `POST /material-movements/suggestions/decision`
 - **Owned Database Tables:** none. Reads `ProjectMaterialRequest(+Material)`, `WarehouseMaterial`, `ProjectStock`, `Project`, `Warehouse`, `MaterialTransfer`, `TransferringDetails`, `TransferredMaterials`. Writes a transfer (the three transfer tables) on a decision, and `PMRstatus` on a refresh. No schema change.
 - **Access:** Super Admin and Material Admin (`requireRole("Administrator")` + `requireAdminType("material")`); everyone else, the General Admin included, gets `403`.
