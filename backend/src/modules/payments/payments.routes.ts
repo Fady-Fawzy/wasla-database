@@ -17,9 +17,8 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * A date (YYYY-MM-DD) or an instant; a payment cannot be dated in the future. A plain day is judged
- * against the server's local calendar day, like every other day the API compares (PMRdate, closing
- * and validity dates): read as midnight UTC it would look "in the future" for the first hours of the
- * local day east of Greenwich. An instant is judged against the clock.
+ * against today in Cairo, like every other day the API compares (PMRdate, closing and validity
+ * dates). An instant is judged against the clock.
  */
 const paymentDate = z
   .union([z.string().trim(), z.number(), z.date()], { error: "Use a valid payment date." })

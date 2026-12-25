@@ -115,7 +115,7 @@ function RecordRows({ section, open, rows, data, empty }) {
       ["Conducting engineer", (r) => r.engineerName ?? "Unassigned"],
       ["Visit time", (r) => r.status === "Requested" ? <>{visitOf(r.date)}<small>Your requested time</small></> : visitOf(r.date)],
       ["Estimated cost", (r) => money(r.estimatedCost)],
-      ["Notes", (r) => r.notes ?? "—"],
+      ["Notes", (r) => (r.notes ? <bdi>{r.notes}</bdi> : "—")],
       ["Status", badge],
     ],
     quotes: [
@@ -124,7 +124,7 @@ function RecordRows({ section, open, rows, data, empty }) {
         const option = siblings.length > 1 ? ` · Option ${siblings.indexOf(r.id) + 1} of ${siblings.length}` : "";
         return <><OpenLink onClick={() => open("quotes", r.id)}>{lookups.requestTitles.get(r.workRequestId) ?? r.displayRef}</OpenLink><small>{r.displayRef}{option}</small></>;
       }],
-      ["Summary", (r) => r.summary ?? "—"],
+      ["Summary", (r) => (r.summary ? <bdi>{r.summary}</bdi> : "—")],
       ["Proposed total", (r) => money(r.proposedTotalAmount)],
       ["Valid until", (r) => r.decisionStatus === "Pending" ? <DueDate value={r.validUntilDate} pastLabel="Expired" /> : dateOf(r.validUntilDate)],
       ["Decision", (r) => <Badge>{r.decisionStatus === "Pending" ? "Awaiting you" : r.decisionStatus}</Badge>],
@@ -136,7 +136,7 @@ function RecordRows({ section, open, rows, data, empty }) {
       ["Project", (r) => projectLabel(r.projectId)],
       ["Amount", (r) => money(r.amount)],
       ["Payment date", (r) => dateOf(r.date)],
-      ["Verified on", (r) => (r.verificationDate ? dateOf(r.verificationDate) : "Awaiting WASLA verification")],
+      ["Checked by WASLA", (r) => (r.verificationDate ? dateOf(r.verificationDate) : "Not yet")],
       ["Status", badge],
     ],
     complaints: [

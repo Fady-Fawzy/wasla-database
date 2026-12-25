@@ -11,6 +11,7 @@ import { useFreshKeys, useSettlingRows } from "../hooks/useSettlingRows";
 import { daysBetweenIsoDates, formatDate, formatDateTime, localIsoDate, upcomingDayText } from "../utils/dateFormat";
 import { contactHref, contactKindOf } from "../utils/contact";
 import { matchesSearch } from "../utils/textSearch";
+import { plainAmount } from "../utils/amountInput";
 import "./DashboardUI.css";
 
 /** A reload failed while the workspace was already on screen: the page stays, this says so and offers a retry. */
@@ -605,8 +606,9 @@ export function readFormSummary(form) {
     if (control?.type === "date" && value) value = formatDate(value);
     if (control?.type === "datetime-local" && value) value = formatDateTime(value);
     // Amounts are read back the way the rest of the app shows them ("EGP 15,000", not "15000").
-    if (control?.type === "number" && value !== "" && Number.isFinite(Number(value))) {
-      const grouped = Number(value).toLocaleString("en-GB", { maximumFractionDigits: 2 });
+    const number = control?.dataset.currency ? plainAmount(value) : value;
+    if ((control?.type === "number" || control?.dataset.currency) && number !== "" && Number.isFinite(Number(number))) {
+      const grouped = Number(number).toLocaleString("en-GB", { minimumFractionDigits: Number.isInteger(Number(number)) ? 0 : 2, maximumFractionDigits: 2 });
       value = control.dataset.currency ? `${control.dataset.currency} ${grouped}` : grouped;
     }
     value = String(value ?? "").trim();

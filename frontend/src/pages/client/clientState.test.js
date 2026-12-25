@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clientAccounts, createClientDemo } from "./demoData.js";
-import { bookableRequests, clientView, updateDemo } from "./clientState.js";
+import { bookableRequests, clientView, updateDemo, withContactRoles } from "./clientState.js";
 import { groupMessagesIntoThreads, mapMessageDto, mapSiteInspectionDto } from "../../services/api/mappers.js";
 
 const NORTHLINE = clientAccounts[0].userId; // 5
@@ -145,21 +145,27 @@ test("only an Approved request can be booked: Pending, Rejected and Cancelled ar
   }
 });
 
-test("bookableRequests lists only Approved requests without an open booking", () => {
+test("bookableRequests lists only Approved requests with no unfinished visit and no project", () => {
   const requests = [
     { id: 1, status: "Approved" },
     { id: 2, status: "Pending" },
     { id: 3, status: "Approved" },
     { id: 4, status: "Approved" },
     { id: 5, status: "Rejected" },
+    { id: 6, status: "Approved" },
+    { id: 7, status: "Approved" },
   ];
+  // Request 7 was quoted and built; request 1 was quoted but its project isn't made yet.
+  const quotations = [{ id: 20, workRequestId: 7 }, { id: 21, workRequestId: 1 }];
+  const projects = [{ id: 30, clientQuotationId: 20 }];
   const inspections = [
     { id: 10, status: "Requested", workRequestIds: [3] },
     { id: 11, status: "Completed", workRequestIds: [4] },
     { id: 12, status: "Scheduled", workRequestIds: [2] },
+    { id: 13, status: "In progress", workRequestIds: [6] },
   ];
-  assert.deepEqual(bookableRequests(requests, inspections).map((r) => r.id), [1, 4]);
-  assert.deepEqual(bookableRequests([], inspections), []);
+  assert.deepEqual(bookableRequests({ requests, inspections, quotations, projects }).map((r) => r.id), [1, 4]);
+  assert.deepEqual(bookableRequests({ requests: [], inspections }), []);
 });
 
 test("cancelling a Pending request cancels an open inspection an administrator linked to it", () => {
@@ -234,4 +240,21 @@ test("threads fall back to the names the server sends when no directory is loade
   const [thread] = groupMessagesIntoThreads(rows, 5);
   assert.equal(thread.contact, "Nour Hassan");
   assert.deepEqual(thread.messages.map((m) => m.author), ["You", "Nour Hassan"]);
+});
+
+test("a payment WASLA rejected can be corrected with the same reference; any other reference stays taken", () => {
+  const start = createClientDemo();
+  const project = clientView(start, NORTHLINE).projects[0];
+  const values = { projectId: project.id, payRef: "BANK-77", amount: "900", date: "2026-02-01" };
+  const recorded = updateDemo(start, NORTHLINE, { action: "payment", values });
+  assert.throws(() => updateDemo(recorded, NORTHLINE, { action: "payment", values }), /already exists/);
+  const rejected = { ...recorded, payments: recorded.payments.map((p) => (p.payRef === "BANK-77" ? { ...p, status: "Rejected" } : p)) };
+  const corrected = clientView(updateDemo(rejected, NORTHLINE, { action: "payment", values: { ...values, amount: "950" } }), NORTHLINE).payments.filter((p) => p.payRef === "BANK-77");
+  assert.deepEqual(corrected.map((p) => [p.amount, p.status]), [[950, "Pending"]]);
+});
+
+test("a conversation with someone who is no longer a contact is read-only", () => {
+  const threads = [{ id: "THREAD-1", counterpartyId: 1 }, { id: "THREAD-9", counterpartyId: 9 }];
+  const seen = withContactRoles(threads, [{ userId: 1, name: "Nour", role: "Administrator" }]);
+  assert.deepEqual(seen.map((t) => [t.role, t.canReply]), [["Administrator", true], ["Past contact", false]]);
 });

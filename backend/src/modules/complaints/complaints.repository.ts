@@ -1,9 +1,10 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { Database } from "../../config/database.js";
 import { adminTypeOf, type AuthState } from "../../middleware/authenticate.js";
 import { complaint } from "../../db/index.js";
 import { countRows, offsetOf, toPage, type PageFilter } from "../../shared/http/pagination.js";
 import { toIso } from "../../shared/utils/dto.js";
+import { lockForResend } from "../../shared/utils/resend.js";
 import { callProcedure } from "../../shared/utils/procedures.js";
 
 export const COMPLAINT_STATUSES = ["Open", "Resolved"] as const;
@@ -40,7 +41,7 @@ export async function listComplaints(db: Database, filter: PageFilter & { status
   return toPage(rows.map(toComplaintDto), total, filter);
 }
 
-const loadComplaint = async (db: Database, complaintId: number) => {
+const loadComplaint = async (db: Pick<Database, "select">, complaintId: number) => {
   const [row] = await db.select().from(complaint).where(eq(complaint.COM_ID, complaintId));
   return toComplaintDto(row!);
 };
@@ -57,8 +58,28 @@ export interface NewComplaint {
   body: string;
 }
 
-/** COMM-004: anyone but the Super Admin files a complaint to the Super Admin. It is sent now and starts as the first status (Open). */
+/**
+ * COMM-004: anyone but the Super Admin files a complaint to the Super Admin. It is sent now and starts as
+ * the first status (Open). The same complaint sent again within minutes answers with the one already filed.
+ */
 export async function createComplaint(db: Database, input: NewComplaint) {
-  const { p_com_id } = await callProcedure<{ p_com_id: number }>(db, sql`CALL dbo.sp_file_complaint(${input.compUserId}, ${input.subject}, ${input.body}, NULL)`);
-  return loadComplaint(db, p_com_id);
+  return db.transaction(async (tx) => {
+    const since = await lockForResend(tx, input.compUserId);
+    const [sent] = await tx
+      .select({ id: complaint.COM_ID })
+      .from(complaint)
+      .where(
+        and(
+          eq(complaint.Comp_User_ID, input.compUserId),
+          eq(complaint.COMstatus, COMPLAINT_STATUSES[0]),
+          eq(complaint.COMsubject, input.subject),
+          eq(complaint.COMbody, input.body),
+          gte(complaint.COMsent_date, since),
+        ),
+      )
+      .limit(1);
+    if (sent) return loadComplaint(tx, sent.id);
+    const { p_com_id } = await callProcedure<{ p_com_id: number }>(tx, sql`CALL dbo.sp_file_complaint(${input.compUserId}, ${input.subject}, ${input.body}, NULL)`);
+    return loadComplaint(tx, p_com_id);
+  });
 }

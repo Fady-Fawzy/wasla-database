@@ -29,20 +29,45 @@ function buildDirectoryMap() {
   return map;
 }
 
-// An inspection is open (it can still be rescheduled) while it is Requested or Scheduled.
+// An inspection is open (it can still be rescheduled) while it is Requested or Scheduled. One being
+// carried out can't be moved, but it isn't over either, so it still blocks booking another.
 const OPEN_INSPECTION_STATUSES = ["Requested", "Scheduled"];
-const isOpenInspection = (inspection) => OPEN_INSPECTION_STATUSES.includes(inspection.status);
+export const isOpenInspection = (inspection) => OPEN_INSPECTION_STATUSES.includes(inspection.status);
+const isUnfinished = (inspection) => isOpenInspection(inspection) || inspection.status === "In progress";
 
 // Same rule as the server: a Client books a site inspection only once WASLA has Approved the request.
 export const BOOKABLE_REQUEST_STATUS = "Approved";
+export const HAS_PROJECT_MESSAGE = "This work request already has a project, and WASLA schedules its visits. Message us to ask for one.";
 export const NOT_APPROVED_MESSAGE = "Site inspections can be booked only after WASLA approves the work request.";
 
-/** The work requests a Client can book an inspection for: Approved, with no open booking already. */
-export function bookableRequests(requests, inspections) {
+const hasUnfinishedVisit = (requestId, inspections) =>
+  inspections.some((visit) => (visit.workRequestIds ?? []).includes(requestId) && isUnfinished(visit));
+
+function hasProject(requestId, { quotations = [], projects = [] }) {
+  const quoteIds = new Set(quotations.filter((quote) => quote.workRequestId === requestId).map((quote) => quote.id));
+  return projects.some((project) => quoteIds.has(project.clientQuotationId));
+}
+
+/** The work requests a Client can book an inspection for: Approved, with no unfinished visit and no project yet. */
+export function bookableRequests({ requests, inspections, quotations, projects }) {
   return requests.filter(
     (request) => request.status === BOOKABLE_REQUEST_STATUS &&
-      !inspections.some((visit) => (visit.workRequestIds ?? []).includes(request.id) && isOpenInspection(visit)),
+      !hasUnfinishedVisit(request.id, inspections) &&
+      !hasProject(request.id, { quotations, projects }),
   );
+}
+
+/**
+ * Names each conversation's other side by the role they have for this client, and marks the ones that can
+ * no longer be answered: someone who isn't a contact any more (they left, or no longer lead the project).
+ */
+export function withContactRoles(conversations, recipients) {
+  const roles = new Map(recipients.map((person) => [person.userId, person.role]));
+  return conversations.map((thread) => ({
+    ...thread,
+    role: roles.get(thread.counterpartyId) ?? "Past contact",
+    canReply: roles.has(thread.counterpartyId),
+  }));
 }
 
 export const clientPolicy = {
@@ -147,7 +172,7 @@ export function clientView(state, clientId, today = localIsoDate()) {
       engineerName: si.condEngineerId == null ? "Unassigned" : directory.get(si.condEngineerId)?.name ?? "—",
     }));
 
-  const conversations = groupMessagesIntoThreads(state.messages, clientId, directory);
+  const threads = groupMessagesIntoThreads(state.messages, clientId, directory);
   const complaints = state.complaints
     .filter((c) => c.clientId === clientId)
     .map(mapComplaintDto);
@@ -159,6 +184,8 @@ export function clientView(state, clientId, today = localIsoDate()) {
       .filter(Boolean)
       .filter((entry, idx, arr) => arr.findIndex((x) => x.userId === entry.userId) === idx),
   ];
+
+  const conversations = withContactRoles(threads, recipients);
 
   // Client payments: recorded by the client for one of their projects, verified by WASLA administrators.
   const payments = (state.payments ?? [])
@@ -332,7 +359,11 @@ export function updateDemo(state, clientId, { action, id, values = {}, decision 
         throw Error("You have no project with that ID.");
       }
       const payments = state.payments ?? [];
-      if (payments.some((p) => p.payRef === clean.payRef)) throw Error("A payment with this reference already exists.");
+      // A payment WASLA rejected can be corrected and recorded again with the same reference.
+      const taken = payments.find((p) => p.payRef === clean.payRef);
+      if (taken && !(taken.status === "Rejected" && clientView(state, clientId).payments.some((p) => p.payRef === clean.payRef))) {
+        throw Error("A payment with this reference already exists.");
+      }
       const created = {
         payRef: clean.payRef,
         kind: "client",
@@ -345,7 +376,7 @@ export function updateDemo(state, clientId, { action, id, values = {}, decision 
         verificationDate: null,
         projectId: clean.projectId,
       };
-      return { ...state, payments: [created, ...payments] };
+      return { ...state, payments: [created, ...payments.filter((p) => p !== taken)] };
     }
 
     case "bookInspection": {
@@ -354,7 +385,8 @@ export function updateDemo(state, clientId, { action, id, values = {}, decision 
       const request = state.requests.find((r) => r.id === clean.workRequestId && r.clientId === clientId);
       if (!request) throw Error("You have no work request with that ID.");
       if (request.status !== BOOKABLE_REQUEST_STATUS) throw Error(NOT_APPROVED_MESSAGE);
-      if (state.inspections.some((si) => (si.workRequestIds ?? []).includes(request.id) && isOpenInspection(si))) {
+      if (hasProject(request.id, state)) throw Error(HAS_PROJECT_MESSAGE);
+      if (hasUnfinishedVisit(request.id, state.inspections)) {
         throw Error("This work request already has an inspection booked.");
       }
       const id = nextIntId(state.inspections);

@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { Database } from "../../config/database.js";
 import { adminTypeOf, type AuthState } from "../../middleware/authenticate.js";
-import { payment, paymentProject, supplierOffer, userAccount } from "../../db/index.js";
+import { payment, paymentProject, project, supplierOffer, userAccount } from "../../db/index.js";
 import { AWARDED_OFFER_STATUSES } from "../../shared/constants/domain.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../shared/errors/app-error.js";
 import { offsetOf, toPage, type PageFilter } from "../../shared/http/pagination.js";
@@ -168,15 +168,48 @@ export interface NewClientPayment extends PaymentFields {
 /**
  * A Client records a Pending payment for one of their own projects. It has no supplier offer and
  * no administrator until one verifies or rejects it. Someone else's project answers 404, like a
- * missing one, so project IDs are not revealed.
+ * missing one, so project IDs are not revealed. A payment WASLA rejected can be recorded again with
+ * the same reference and the corrected details: it goes back to Pending.
  */
 export async function createClientPayment(db: Database, input: NewClientPayment) {
+  const corrected = await correctRejectedPayment(db, input);
+  if (corrected) return corrected;
   await callProcedure(
     db,
     sql`CALL dbo.sp_record_client_payment(${input.clientId}, ${input.projectId}, ${input.payRef}, ${input.amount.toFixed(2)}, ${input.date.toISOString()}, ${input.validationLink})`,
   );
   const [created] = await db.select().from(payment).where(eq(payment.PAY_ref, input.payRef));
   return toPaymentDto(created!, input.projectId);
+}
+
+/** Puts the client's own Rejected payment with this reference back to Pending with the new details; null when there is none. */
+async function correctRejectedPayment(db: Database, input: NewClientPayment) {
+  return db.transaction(async (tx) => {
+    const [ownProject] = await tx.select({ id: project.P_ID }).from(project).where(and(eq(project.P_ID, input.projectId), inArray(project.P_ID, clientProjectIds(db, input.clientId))));
+    if (!ownProject) return null;
+    const [updated] = await tx
+      .update(payment)
+      .set({
+        PAYamount: input.amount.toFixed(2),
+        PAYdate: input.date,
+        PAYstatus: "Pending",
+        PAYvalidation_link: input.validationLink,
+        Admin_id: null,
+        Verification_date: null,
+      })
+      .where(
+        and(
+          eq(payment.PAY_ref, input.payRef),
+          eq(payment.PAYstatus, "Rejected"),
+          isNull(payment.Supplier_offer_id),
+          inArray(payment.PAY_ref, ownClientPaymentRefs(db, input.clientId)),
+        ),
+      )
+      .returning();
+    if (!updated) return null;
+    await tx.update(paymentProject).set({ Project_ID: input.projectId }).where(eq(paymentProject.PAY_ref, input.payRef));
+    return toPaymentDto(updated, input.projectId);
+  });
 }
 
 export const PAYMENT_DECISIONS = ["Verified", "Rejected"] as const;

@@ -1,6 +1,7 @@
 // Works out, from the client's own records, where each job stands and whose turn it is. Nothing is stored.
 import { formatDate, formatDateTime, formatDueDate } from "../../utils/dateFormat.js";
 import { money } from "../admin/operations.js";
+import { isOpenInspection } from "./clientState.js";
 
 export const JOB_STEPS = ["Request", "Visit", "Quote", "Build", "Handover"];
 
@@ -25,7 +26,7 @@ function projectJob(project, request) {
   };
 }
 
-function requestJob(request, { quotations, inspections }) {
+function requestJob(request, { quotations, inspections, now }) {
   const base = { key: `request-${request.id}`, title: request.title, reference: request.displayRef, target: ["requests", request.id] };
   const quotes = quotations.filter((quote) => quote.workRequestId === request.id);
   const toDecide = quotes.filter((quote) => quote.canRespond);
@@ -51,6 +52,12 @@ function requestJob(request, { quotations, inspections }) {
 
   const visits = inspections.filter((visit) => (visit.workRequestIds ?? []).includes(request.id)).sort(newestFirst);
   const booked = visits.find((visit) => ["Requested", "Scheduled", "In progress"].includes(visit.status));
+  if (booked && isOpenInspection(booked) && Date.parse(booked.date) < now) {
+    // Nobody confirmed it in time, so it needs a new time; a confirmed one may only be waiting for the engineer's report.
+    return booked.status === "Requested"
+      ? { ...base, step: VISIT, turn: "you", state: "Choose a new visit time", detail: `${formatDateTime(booked.date)} passed before it was confirmed.`, target: ["rescheduleForm", booked.id] }
+      : { ...base, step: VISIT, turn: "wasla", state: "Visit time has passed", detail: "WASLA will add the result. If nobody came, choose a new time.", target: ["inspections", booked.id] };
+  }
   if (booked) {
     return {
       ...base,
@@ -65,13 +72,13 @@ function requestJob(request, { quotations, inspections }) {
     return { ...base, step: QUOTATION, turn: "wasla", state: "Visit done", detail: "WASLA is preparing your quotation." };
   }
   if (request.status === "Approved") {
-    return { ...base, step: VISIT, turn: "you", state: "Request approved", detail: "Book a site visit at a time that suits you.", target: ["inspectionForm"] };
+    return { ...base, step: VISIT, turn: "you", state: "Request approved", detail: "Book a site visit at a time that suits you.", target: ["inspectionForm", undefined, undefined, { workRequestId: request.id }] };
   }
   return { ...base, step: REQUEST, turn: "wasla", state: "Request sent", detail: "WASLA is reviewing it." };
 }
 
 /** The client's unfinished jobs: the ones waiting for the client first, then the furthest along. */
-export function clientJobs({ requests = [], quotations = [], inspections = [], projects = [] }) {
+export function clientJobs({ requests = [], quotations = [], inspections = [], projects = [] }, now = Date.now()) {
   const requestOfQuote = new Map(quotations.map((quote) => [quote.id, quote.workRequestId]));
   const requestsById = new Map(requests.map((request) => [request.id, request]));
   const awaitingClient = new Set(quotations.filter((quote) => quote.canRespond).map((quote) => quote.workRequestId));
@@ -82,7 +89,7 @@ export function clientJobs({ requests = [], quotations = [], inspections = [], p
       .map((project) => projectJob(project, requestsById.get(requestOfQuote.get(project.clientQuotationId)))),
     ...requests
       .filter((request) => (["Pending", "Approved"].includes(request.status) || awaitingClient.has(request.id)) && !started.has(request.id))
-      .map((request) => requestJob(request, { quotations, inspections })),
+      .map((request) => requestJob(request, { quotations, inspections, now })),
   ];
   return jobs
     .map((job, index) => ({ job, index }))

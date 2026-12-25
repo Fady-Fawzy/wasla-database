@@ -129,6 +129,21 @@ describe.skipIf(!testDatabaseUrl)("Client portal (PostgreSQL integration)", () =
       expect((await admin.post("/api/v1/work-requests", request)).status).toBe(403);
     });
 
+    it("sending the same request again, as after a lost connection, does not store it twice", async () => {
+      const client = await as("client@wasla.test");
+      const [first, second] = await Promise.all([client.post("/api/v1/work-requests", request), client.post("/api/v1/work-requests", request)]);
+      expect([first.status, second.status]).toEqual([201, 201]);
+      expect(second.body.id).toBe(first.body.id);
+
+      // A different text, another client, or the same text after cancelling is a new request.
+      const ids = new Set([first.body.id]);
+      ids.add((await client.post("/api/v1/work-requests", { ...request, description: "Three floors" })).body.id);
+      ids.add((await (await as("client2@wasla.test")).post("/api/v1/work-requests", request)).body.id);
+      await client.post(`/api/v1/work-requests/${first.body.id}/cancel`);
+      ids.add((await client.post("/api/v1/work-requests", request)).body.id);
+      expect(ids.size).toBe(4);
+    });
+
     it("the owner edits it while Pending and unquoted; someone else's gets 404", async () => {
       const wr = await insertRequest(ids.client);
       const client = await as("client@wasla.test");
@@ -249,6 +264,14 @@ describe.skipIf(!testDatabaseUrl)("Client portal (PostgreSQL integration)", () =
       expect(res.body.code).toBe("WORK_REQUEST_NOT_APPROVED");
       expect(res.body.detail).toBe("Site inspections can be booked only after WASLA approves the work request.");
       expect((await client.get("/api/v1/inspections?workRequestId=" + pending)).body.items).toHaveLength(0);
+    });
+
+    it("refuses a request that already has a project (409 WORK_REQUEST_HAS_PROJECT)", async () => {
+      const client = await as("client@wasla.test");
+      await db.update(siteInspection).set({ SIstatus: "Completed" });
+      const res = await client.post("/api/v1/inspections/bookings", { workRequestId: ids.workRequest, date: inDays(3), description: "Visit" });
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe("WORK_REQUEST_HAS_PROJECT");
     });
 
     it("a booking allows a new one once the earlier is Completed or Cancelled", async () => {
@@ -459,6 +482,11 @@ describe.skipIf(!testDatabaseUrl)("Client portal (PostgreSQL integration)", () =
       expect(supplierContacts.body.items.map((c: { role: string }) => c.role)).toEqual(["Administrator", "Administrator", "Administrator"]);
     });
 
+    it("lists the admins who handle clients first and the Material Admin last", async () => {
+      const contacts = (await (await as("client@wasla.test")).get("/api/v1/messages/contacts")).body.items as { userId: number }[];
+      expect(contacts.map((c) => c.userId)).toEqual([ids.finance, ids.admin, ids.materialAdmin, ids.engineer]);
+    });
+
     it("a client messages support or their lead engineer, and the DTO names both sides", async () => {
       const client = await as("client@wasla.test");
       const toAdmin = await client.post("/api/v1/messages", { recipientId: ids.admin, subject: "Help", body: "Question" });
@@ -513,6 +541,15 @@ describe.skipIf(!testDatabaseUrl)("Client portal (PostgreSQL integration)", () =
       const mine = await client.get("/api/v1/complaints");
       expect(mine.body.items.map((c: { subject: string }) => c.subject)).toEqual(expect.arrayContaining(["Delay", "Again", "Older"]));
       expect((await (await as("client2@wasla.test")).get("/api/v1/complaints")).body.items).toEqual([]);
+    });
+
+    it("sending the same complaint again does not file it twice", async () => {
+      const client = await as("client@wasla.test");
+      const body = { subject: "Noise", body: "Work starts at 5 am" };
+      const [first, second] = await Promise.all([client.post("/api/v1/complaints", body), client.post("/api/v1/complaints", body)]);
+      expect([first.status, second.status]).toEqual([201, 201]);
+      expect(second.body.id).toBe(first.body.id);
+      expect((await client.post("/api/v1/complaints", { ...body, body: "Still at 5 am" })).body.id).not.toBe(first.body.id);
     });
 
     it("refuses another owner, status in the body, an empty subject, and administrators", async () => {

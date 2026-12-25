@@ -40,8 +40,14 @@ function nextStep({ data, jobs, quotes, isNew }) {
       withRequest: true,
     };
   }
-  if (jobs.some((job) => job.target[0] === "inspectionForm")) {
-    return { text: "Your request is approved. Choose a time for the site visit.", action: ["Book a site visit", "inspectionForm"], withRequest: true };
+  const missed = jobs.find((job) => job.target[0] === "rescheduleForm");
+  if (missed) {
+    return { text: `The visit time for ${missed.title} has passed. Choose a new one.`, action: ["Choose a new time", ...missed.target], withRequest: true };
+  }
+  const toBook = jobs.filter((job) => job.target[0] === "inspectionForm");
+  if (toBook.length) {
+    const text = toBook.length === 1 ? "Your request is approved. Choose a time for the site visit." : `${toBook.length} requests are approved. Choose a time for each site visit.`;
+    return { text, action: ["Book a site visit", ...toBook[0].target], withRequest: true };
   }
   const building = data.projects.filter((project) => project.status === "In progress");
   const text = building.length === 1 ? `${building[0].name} is ${building[0].completionPercent}% complete.`
@@ -52,7 +58,7 @@ function nextStep({ data, jobs, quotes, isNew }) {
 }
 
 function Welcome({ account, step, nextVisit, isNew, open }) {
-  const [label, kind, id] = step.action;
+  const [label, kind, ...target] = step.action;
   return (
     <section className="cl-welcome">
       <div className="cl-welcome-copy">
@@ -60,7 +66,7 @@ function Welcome({ account, step, nextVisit, isNew, open }) {
         <h1>{isNew ? "Welcome" : "Welcome back"}, <span>{account.name}</span></h1>
         <p>{step.text}</p>
         <div className="cl-welcome-actions">
-          <button type="button" className="wasla-primary" onClick={() => open(kind, id)}>
+          <button type="button" className="wasla-primary" onClick={() => open(kind, ...target)}>
             {kind === "requestForm" && <Plus size={18} aria-hidden="true" />}{label}{kind !== "requestForm" && <ArrowRight size={18} aria-hidden="true" />}
           </button>
           {step.withRequest && (
@@ -224,7 +230,7 @@ export default function Overview({ account, data, open, pathFor, showHomeActivit
             extra={<Link className="cl-text-link" to={pathFor("projects")}>All projects <ArrowRight size={15} aria-hidden="true" /></Link>}
           >
             {jobs.length > 0 && <ul>{(allJobs ? jobs : jobs.slice(0, SHOWN_JOBS)).map((job) => <JobCard key={job.key} job={job} open={open} />)}</ul>}
-            {jobs.length === 0 && <p className="ad-empty">No work under way. Your finished projects are under All projects.</p>}
+            {jobs.length === 0 && <p className="ad-empty">{data.projects.length ? "No work under way. Your finished projects are under All projects." : "No work under way. Submit a new request when you are ready."}</p>}
             {jobs.length > SHOWN_JOBS && (
               <button className="cl-expand-actions" type="button" aria-expanded={allJobs} onClick={() => setAllJobs(!allJobs)}>
                 {allJobs ? "Show fewer" : `Show all ${jobs.length}`}<ChevronDown size={16} aria-hidden="true" />

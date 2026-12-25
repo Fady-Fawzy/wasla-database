@@ -54,6 +54,37 @@ describe.skipIf(!testDatabaseUrl)("Phase 8 payments by kind (PostgreSQL integrat
       expect(verified.body).toMatchObject({ status: "Verified", kind: "client", adminId: ids.finance });
     });
 
+    it("a payment WASLA rejected can be corrected and recorded again with the same reference", async () => {
+      const client = await as("client@wasla.test");
+      const finance = await as("finance@wasla.test");
+      const body = { ...clientPayment, projectId: ids.projects[0] };
+      await client.post("/api/v1/payments", body);
+      // While it is waiting, the reference is taken.
+      expect((await client.post("/api/v1/payments", body)).body.code).toBe("PAYMENT_REF_TAKEN");
+      await finance.patch("/api/v1/payments/PAY-C1/verify", { status: "Rejected" });
+
+      await account(db, "client2@wasla.test", { role: "Client", address: "Alexandria" });
+      const other = await as("client2@wasla.test");
+      expect((await other.post("/api/v1/payments", body)).status).toBe(404);
+
+      const again = await client.post("/api/v1/payments", { ...body, amount: 125000, projectId: ids.projects[1] });
+      expect(again.status).toBe(201);
+      expect(again.body).toMatchObject({ payRef: "PAY-C1", amount: 125000, status: "Pending", adminId: null, verificationDate: null, projectId: ids.projects[1] });
+      expect((await client.get("/api/v1/payments")).body.items).toHaveLength(1);
+
+      // Once verified it is final.
+      await finance.patch("/api/v1/payments/PAY-C1/verify", { status: "Verified" });
+      expect((await client.post("/api/v1/payments", body)).body.code).toBe("PAYMENT_REF_TAKEN");
+    });
+
+    it("a rejected supplier payment's reference stays taken for a client", async () => {
+      await db.update(payment).set({ PAYstatus: "Rejected" }).where(eq(payment.PAY_ref, "PAY-1"));
+      const client = await as("client@wasla.test");
+      const res = await client.post("/api/v1/payments", { ...clientPayment, payRef: "PAY-1", projectId: ids.projects[0] });
+      expect(res.status).toBe(409);
+      expect((await db.select().from(payment).where(eq(payment.PAY_ref, "PAY-1")))[0]!.PAYstatus).toBe("Rejected");
+    });
+
     it("accepts today's local date and refuses tomorrow's", async () => {
       // A plain day is judged against the server's local calendar day, so a payment made today is never
       // refused as "in the future" in the early hours east of Greenwich.

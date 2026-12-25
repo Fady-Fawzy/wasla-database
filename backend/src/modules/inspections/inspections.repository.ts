@@ -184,6 +184,17 @@ export async function createInspection(db: Database, input: NewInspection) {
   });
 }
 
+/** Whether a project was made from one of the work request's quotations. */
+async function requestHasProject(tx: DbTx, workRequestId: number) {
+  const [found] = await tx
+    .select({ id: project.P_ID })
+    .from(project)
+    .innerJoin(clientQuotation, eq(clientQuotation.CQ_ID, project.Client_quotation_id))
+    .where(eq(clientQuotation.Work_request_id, workRequestId))
+    .limit(1);
+  return Boolean(found);
+}
+
 /** Checks a work request can get a pre-project inspection (see createInspection); returns its link row. */
 async function assertSchedulableRequest(tx: DbTx, workRequestId: number) {
   const [request] = await tx
@@ -195,13 +206,7 @@ async function assertSchedulableRequest(tx: DbTx, workRequestId: number) {
   if (request.status !== WORK_REQUEST_APPROVED) {
     throw new ConflictError(`Only an Approved work request can get a site inspection; this one is ${request.status}.`, "WORK_REQUEST_NOT_APPROVED");
   }
-  const [hasProject] = await tx
-    .select({ id: project.P_ID })
-    .from(project)
-    .innerJoin(clientQuotation, eq(clientQuotation.CQ_ID, project.Client_quotation_id))
-    .where(eq(clientQuotation.Work_request_id, workRequestId))
-    .limit(1);
-  if (hasProject) {
+  if (await requestHasProject(tx, workRequestId)) {
     throw new ConflictError("This work request already has a project. Schedule the inspection on the project instead.", "WORK_REQUEST_HAS_PROJECT");
   }
   const [open] = await tx
@@ -270,7 +275,7 @@ export interface NewBooking {
 /**
  * D1: a Client books a site inspection for one of their work requests once an Administrator has
  * Approved it (any other status answers 409 WORK_REQUEST_NOT_APPROVED), before any project
- * exists. It starts Requested, with no engineer, project, assignment date or cost. The work
+ * exists (409 WORK_REQUEST_HAS_PROJECT). It starts Requested, with no engineer, project, assignment date or cost. The work
  * request row is locked, so two bookings at once cannot both pass the "one open booking" check.
  * Someone else's request answers 404, like a missing one.
  */
@@ -284,6 +289,9 @@ export async function bookInspection(db: Database, input: NewBooking) {
     if (!request) throw new NotFoundError("You have no work request with that ID.", "WORK_REQUEST_NOT_FOUND");
     if (request.status !== WORK_REQUEST_APPROVED) {
       throw new ConflictError("Site inspections can be booked only after WASLA approves the work request.", "WORK_REQUEST_NOT_APPROVED");
+    }
+    if (await requestHasProject(tx, input.workRequestId)) {
+      throw new ConflictError("This work request already has a project, and WASLA schedules its visits. Message us to ask for one.", "WORK_REQUEST_HAS_PROJECT");
     }
     const [open] = await tx
       .select({ id: siteInspection.SI_ID })

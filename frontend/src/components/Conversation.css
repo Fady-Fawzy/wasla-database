@@ -213,6 +213,13 @@ html[data-theme="dark"] .ws-chat-stage {
   background: rgb(255 255 255 / 16%);
   color: var(--nav-text);
 }
+.ws-chat-closed {
+  margin: 0;
+  padding: 14px 18px;
+  border-block-start: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
 .ws-msg-bubble p {
   margin: 0;
   font-size: 13.5px;
@@ -397,6 +404,8 @@ html[data-theme="dark"] .ws-chat-stage {
   color: var(--muted);
 }
 .ws-thread-preview {
+  unicode-bidi: plaintext;
+  text-align: match-parent;
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;

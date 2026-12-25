@@ -7,7 +7,7 @@ import { canAccountAccessOperationalDashboard, canAccountAuthenticate } from "..
 import { isValidRole } from "../routes/routeAccess.js";
 import { accountService, authService } from "../services/domains/index.js";
 import { updateMyProfile } from "../services/domains/profileService.js";
-import { clearChatDrafts } from "../utils/chatDrafts.js";
+import { claimDrafts, clearChatDrafts } from "../utils/chatDrafts.js";
 import { clearResourceCache } from "../utils/resourceCache.js";
 import { resetTheme } from "../utils/theme.js";
 
@@ -40,6 +40,7 @@ export function AuthProvider({ children }) {
     try {
       const current = await authService.getCurrentUser({ mode: "api", signal });
       if (current && canAccountAccessOperationalDashboard(current)) {
+        claimDrafts(current.userId);
         setUser(current);
         setStatus("authenticated");
         setError("");
@@ -111,6 +112,7 @@ export function AuthProvider({ children }) {
       setStatus("unauthenticated");
       throw new Error("Your account does not have an assigned WASLA workspace role.");
     }
+    claimDrafts(result.user.userId);
     clearResourceCache();
     setUser(result.user);
     setStatus("authenticated");

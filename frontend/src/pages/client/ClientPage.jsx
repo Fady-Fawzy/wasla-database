@@ -24,7 +24,7 @@ import {
 } from "../../services/domains/index";
 import { createDemoWorkspace, executeDemoCommand, viewClientWorkspace } from "../../services/demoWorkspace";
 import { clientAccounts } from "./demoData";
-import { clientActivity, clientPolicy } from "./clientState";
+import { clientActivity, clientPolicy, withContactRoles } from "./clientState";
 import { Messages, Records } from "./ClientSections";
 import Overview, { ActivityList } from "./ClientOverview";
 import ClientDetails from "./ClientDetails";
@@ -162,7 +162,7 @@ function ClientApiShell({ auth }) {
       }),
       payments: payPage.items.map((p) => ({ ...p, id: p.payRef })),
       inspections: inspPage.items.map((i) => ({ ...i, engineerName: i.condEngineerName ?? "Unassigned" })),
-      conversations: threads,
+      conversations: withContactRoles(threads, contactPage.items),
       complaints: cmpPage.items,
       recipients: contactPage.items,
     };

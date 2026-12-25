@@ -7,12 +7,13 @@ import { money } from "../admin/operations";
 import { deriveDisplayRef } from "../../services/api/mappers";
 import { Conversation } from "./ClientSections";
 import QuotationNextStep from "../../components/QuotationNextStep";
-import { bookableRequests, clientPolicy } from "./clientState";
+import { bookableRequests, clientPolicy, isOpenInspection } from "./clientState";
+import { readFormDraft, writeFormDraft } from "../../utils/chatDrafts";
+import { AMOUNT_PATTERN, plainAmount, westernDigits } from "../../utils/amountInput";
 
 const dateOf = (date) => formatDate(date);
 // Site visits have a time of day; the other dates here are calendar days.
 const visitOf = (date) => formatDateTime(date);
-const isOpenVisit = (inspection) => ["Requested", "Scheduled"].includes(inspection.status);
 // The earliest value a datetime-local input accepts: the next minute, in the browser's time zone.
 const soonest = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000 + 60_000).toISOString().slice(0, 16);
 const nameOf = (choices, id, key = "title") => choices.find((item) => item.id === id)?.[key] ?? "—";
@@ -43,6 +44,58 @@ function DateField({ label, type = "date", defaultValue = "", ...input }) {
       <small id={hintId} className="cl-hint" aria-live="polite">{spoken ? `Selected: ${spoken}` : ""}</small>
     </label>
   );
+}
+
+/** An amount in Egyptian pounds. It takes Arabic digits and grouped thousands, which a number field refuses. */
+function AmountField({ defaultValue }) {
+  return (
+    <label>
+      Amount (EGP)
+      <input
+        name="amount"
+        required
+        inputMode="decimal"
+        autoComplete="off"
+        pattern={AMOUNT_PATTERN}
+        title="Enter an amount such as 15000 or 15,000.50."
+        data-currency="EGP"
+        defaultValue={defaultValue}
+        onInput={(event) => {
+          const field = event.currentTarget;
+          const western = westernDigits(field.value);
+          if (western === field.value) return;
+          const caret = field.selectionStart;
+          field.value = western;
+          field.setSelectionRange(caret, caret);
+        }}
+      />
+    </label>
+  );
+}
+
+/** Links are often copied without "https://", which the browser refuses. */
+function completeLink(event) {
+  const field = event.currentTarget;
+  const link = field.value.trim();
+  if (/^[\w-]+(\.[\w-]+)+([/?#:]|$)/.test(link)) field.value = "https://" + link;
+}
+
+/** What happens next with a work request, in the client's words. */
+const REQUEST_NEXT = {
+  Pending: "WASLA is reviewing this request. You’ll see the decision here.",
+  Approved: "WASLA approved this request and will send your quotation here.",
+  Rejected: "WASLA can’t take on this request. Message us to ask why, or send a new request with the details changed.",
+  Cancelled: "You cancelled this request, so WASLA won’t work on it. You can send a new one any time.",
+};
+
+function requestNextStep(request, { data, bookable }) {
+  if (bookable) return "WASLA approved this request. Book a site visit so we can prepare your quotation.";
+  const quotes = data.quotations.filter((quote) => quote.workRequestId === request.id);
+  if (data.projects.some((project) => quotes.some((quote) => quote.id === project.clientQuotationId))) return "This request became a project. Follow it under My projects.";
+  if (quotes.some((quote) => quote.decisionStatus === "Accepted")) return "You accepted a quotation. WASLA is setting up your project.";
+  const waiting = quotes.filter((quote) => quote.canRespond).length;
+  if (waiting) return waiting === 1 ? "A quotation is waiting for your decision." : `${waiting} quotations are waiting for your decision.`;
+  return REQUEST_NEXT[request.status];
 }
 
 function Confirmation({ title, close, submit, busy = false, confirmLabel = "Confirm", danger = false, children }) {
@@ -118,10 +171,13 @@ function RecordForm({ kind, record, data, apply, close, subject, preset }) {
   const reviewRef = useRef(null);
   useReviewStepFocus(Boolean(pending) && !savedRef.current, formRef, reviewRef);
   const config = forms[kind];
+  // Text kept from a send that was refused because the session had ended, or values another record handed over.
+  const [draft] = useState(() => (record ? null : readFormDraft(kind)));
+  const start = { ...preset, ...draft };
   const editing = kind === "requestForm" && Boolean(record);
   const title = editing ? "Edit work request" : config.title;
   // Only Approved requests with no open booking can be booked (the server enforces the same rule).
-  const bookable = bookableRequests(data.requests, data.inspections);
+  const bookable = bookableRequests(data);
   const cannotBook = kind === "inspectionForm" && !bookable.length;
   // Payments are recorded against a project, so with none there is nothing to submit.
   const cannotPay = kind === "paymentForm" && !data.projects.length;
@@ -132,8 +188,10 @@ function RecordForm({ kind, record, data, apply, close, subject, preset }) {
     try {
       await apply(command, editing ? "Work request updated." : config.success);
       savedRef.current = true;
+      writeFormDraft(kind, null);
       dismissDialog(null, close);
     } catch (problem) {
+      if (problem?.status === 401 && !record) writeFormDraft(kind, command.values);
       setPending(null);
       setError(problem?.message || "Unable to save changes.");
     } finally {
@@ -150,6 +208,7 @@ function RecordForm({ kind, record, data, apply, close, subject, preset }) {
       return;
     }
     const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (values.amount) values.amount = plainAmount(values.amount);
     const command = { action: config.action, id: record?.id, values };
     setSummary(readFormSummary(event.currentTarget));
     if (config.confirm && !editing) setPending(command);
@@ -166,11 +225,12 @@ function RecordForm({ kind, record, data, apply, close, subject, preset }) {
       }}
     >
       <form ref={formRef} className="ad-detail-body cl-form" onSubmit={review} hidden={Boolean(pending)}>
+        {draft && <p className="cl-feedback" role="status">Your session had ended before this was sent, so we kept what you typed. Check it and send it again.</p>}
         {kind === "requestForm" && (
           <>
-            <label>Request title<input name="title" required maxLength={FIELD_LIMITS.WRtitle} placeholder="e.g. Boundary wall for a warehouse" defaultValue={record?.title ?? ""} /></label>
-            <label>Description<textarea name="description" rows={4} required maxLength={2000} placeholder="What should be built, the approximate size, and when you need it" defaultValue={record?.description ?? ""} /></label>
-            <label>Site address<input name="siteAddress" required maxLength={FIELD_LIMITS.WRsite_address} placeholder="Street, area and city" defaultValue={record?.siteAddress ?? ""} /></label>
+            <label>Request title<input name="title" required maxLength={FIELD_LIMITS.WRtitle} placeholder="e.g. Boundary wall for a warehouse" defaultValue={record?.title ?? start.title ?? ""} /></label>
+            <label>Description<textarea name="description" rows={4} required maxLength={2000} placeholder="What should be built, the approximate size, and when you need it" defaultValue={record?.description ?? start.description ?? ""} /></label>
+            <label>Site address<input name="siteAddress" required maxLength={FIELD_LIMITS.WRsite_address} placeholder="Street, area and city" defaultValue={record?.siteAddress ?? start.siteAddress ?? ""} /></label>
           </>
         )}
         {kind === "paymentForm" && (
@@ -186,25 +246,25 @@ function RecordForm({ kind, record, data, apply, close, subject, preset }) {
                     label="Project"
                     required
                     placeholder="Choose the project you paid for"
-                    defaultValue={data.projects.length === 1 ? data.projects[0].id : undefined}
+                    defaultValue={start.projectId ?? (data.projects.length === 1 ? data.projects[0].id : undefined)}
                     options={data.projects.map((p) => ({ value: p.id, label: `${p.displayRef} · ${p.name}` }))}
                   />
                 </label>
                 <label>
                   Transaction reference
-                  <input name="payRef" required maxLength={FIELD_LIMITS.PAY_ref} autoComplete="off" placeholder="e.g. bank transfer or receipt number" />
+                  <input name="payRef" required maxLength={FIELD_LIMITS.PAY_ref} autoComplete="off" placeholder="e.g. bank transfer or receipt number" defaultValue={start.payRef} />
                 </label>
-                <label>Amount (EGP)<input name="amount" type="number" required min="0.01" step="0.01" inputMode="decimal" data-currency="EGP" /></label>
-                <DateField label="Payment date" name="date" required max={localIsoDate()} defaultValue={localIsoDate()} />
-                <label>Receipt link (optional)<input name="validationLink" type="url" maxLength={FIELD_LIMITS.PAYvalidation_link} placeholder="https://" /></label>
+                <AmountField defaultValue={start.amount} />
+                <DateField label="Payment date" name="date" required max={localIsoDate()} defaultValue={start.date ?? localIsoDate()} />
+                <label>Receipt link (optional)<input name="validationLink" type="url" maxLength={FIELD_LIMITS.PAYvalidation_link} placeholder="https://" defaultValue={start.validationLink ?? ""} onBlur={completeLink} /></label>
               </>
             )}
           </>
         )}
         {kind === "complaintForm" && (
           <>
-            <label>Subject<input name="subject" required maxLength={FIELD_LIMITS.COMsubject} /></label>
-            <label>Complaint details<textarea name="body" required rows={4} maxLength={2000} /></label>
+            <label>Subject<input name="subject" required maxLength={FIELD_LIMITS.COMsubject} defaultValue={start.subject} /></label>
+            <label>Complaint details<textarea name="body" required rows={4} maxLength={2000} defaultValue={start.body} /></label>
           </>
         )}
         {kind === "inspectionForm" && (
@@ -222,11 +282,14 @@ function RecordForm({ kind, record, data, apply, close, subject, preset }) {
                     name="workRequestId"
                     label="Work request"
                     required
+                    // With several to choose from, none is picked for the client: the wrong one is easy to miss.
+                    placeholder={bookable.length > 1 ? "Choose the work request" : undefined}
+                    defaultValue={start.workRequestId}
                     options={bookable.map((request) => ({ value: request.id, label: `${request.displayRef} · ${request.title}` }))}
                   />
                 </label>
-                <DateField label="Preferred date and time" type="datetime-local" name="date" required min={soonest()} />
-                <label>What should be inspected<textarea name="description" required rows={4} maxLength={2000} /></label>
+                <DateField label="Preferred date and time" type="datetime-local" name="date" required min={soonest()} defaultValue={start.date} />
+                <label>What should be inspected<textarea name="description" required rows={4} maxLength={2000} defaultValue={start.description} /></label>
                 <p className="cl-muted">Only work requests WASLA has approved are listed. WASLA Administration assigns an engineer and confirms the visit. You can change the time until it is done.</p>
               </>
             )}
@@ -246,15 +309,15 @@ function RecordForm({ kind, record, data, apply, close, subject, preset }) {
                 name="recipientId"
                 label="Recipient"
                 required
-                defaultValue={preset?.recipientId ?? data.recipients[0]?.userId ?? ""}
+                defaultValue={start.recipientId ?? data.recipients[0]?.userId ?? ""}
                 options={data.recipients.map((person) => ({
                   value: person.userId,
                   label: `${person.name} · ${person.role}`,
                 }))}
               />
             </label>
-            <label>Subject<input name="subject" required defaultValue={subject} maxLength={FIELD_LIMITS.Msubject} /></label>
-            <label>Message<textarea name="text" required rows={4} maxLength={2000} /></label>
+            <label>Subject<input name="subject" required defaultValue={start.subject ?? subject} maxLength={FIELD_LIMITS.Msubject} /></label>
+            <label>Message<textarea name="text" required rows={4} maxLength={2000} defaultValue={start.text} /></label>
           </>
         )}
         {error && <p className="cl-error" role="alert">{error}</p>}
@@ -386,7 +449,7 @@ function DetailContent({ kind, record, data, account, open, confirm, apply }) {
       record.status === "Verified"
         ? "WASLA verified this payment. Nothing else is needed from you."
         : record.status === "Rejected"
-          ? "WASLA could not verify this payment. Check the reference and amount, then message WASLA Administration or record it again."
+          ? "WASLA could not verify this payment. Check the reference, amount and date, then correct it below. The same reference can be used again."
           : "WASLA Administration will check this payment against your transfer and verify it. You’ll see the status change here.";
     return (
       <>
@@ -398,12 +461,25 @@ function DetailContent({ kind, record, data, account, open, confirm, apply }) {
             Amount: money(record.amount),
             "Payment date": dateOf(record.date),
             Status: record.status,
-            "Verified on": record.verificationDate ? dateOf(record.verificationDate) : "Awaiting WASLA verification",
+            "Checked by WASLA": record.verificationDate ? dateOf(record.verificationDate) : "Not yet",
             "Receipt link": record.validationLink
               ? <a className="wasla-link" href={record.validationLink} target="_blank" rel="noopener noreferrer">Open receipt<span className="ad-sr"> (opens in a new tab)</span></a>
               : "Not attached",
           }}
         />
+        {record.status === "Rejected" && (
+          <div className="cl-actions">
+            <button
+              type="button"
+              className="wasla-primary"
+              onClick={() => open("paymentForm", undefined, undefined, {
+                projectId: record.projectId, payRef: record.payRef, amount: record.amount, date: toIsoDatePart(record.date) ?? undefined, validationLink: record.validationLink,
+              })}
+            >
+              Correct this payment
+            </button>
+          </div>
+        )}
         {project && <OpenLink onClick={() => open("projects", project.id)}>View project</OpenLink>}
         {data.recipients.length > 0 && (
           <OpenLink onClick={() => open("newMessageForm", undefined, `${record.payRef} · Payment`)}>Message about this payment</OpenLink>
@@ -414,8 +490,19 @@ function DetailContent({ kind, record, data, account, open, confirm, apply }) {
 
   if (kind === "requests") {
     const editable = clientPolicy.requestEditable(record, data.quotations);
+    // Once there is a quotation a visit isn't the next step any more, though it can still be booked.
+    const bookable = bookableRequests(data).some((request) => request.id === record.id) && !data.quotations.some((quote) => quote.workRequestId === record.id);
+    const toDecide = data.quotations.filter((quote) => quote.workRequestId === record.id && clientPolicy.quoteDecision(quote));
     return (
       <>
+        <div className="ws-next-step"><strong>Next step</strong><p>{requestNextStep(record, { data, bookable })}</p></div>
+        {(bookable || toDecide.length > 0) && (
+          <div className="cl-actions">
+            {bookable
+              ? <button type="button" className="wasla-primary" onClick={() => open("inspectionForm", undefined, undefined, { workRequestId: record.id })}>Book a site visit</button>
+              : <button type="button" className="wasla-primary" onClick={() => (toDecide.length === 1 ? open("quotes", toDecide[0].id) : open("compare", record.id))}>{toDecide.length === 1 ? "Review the quotation" : "Compare quotations"}</button>}
+          </div>
+        )}
         <DetailText title="Request description">{record.description}</DetailText>
         <Facts
           values={{
@@ -466,13 +553,17 @@ function DetailContent({ kind, record, data, account, open, confirm, apply }) {
         />
         <DetailText title="Description">{record.description}</DetailText>
         {record.notes && <DetailText title="Inspection notes">{record.notes}</DetailText>}
-        {isOpenVisit(record) && (
+        {isOpenInspection(record) && (
           <div className="cl-actions">
             <button type="button" className="wasla-primary" onClick={() => open("rescheduleForm", record.id)}>Reschedule</button>
           </div>
         )}
         <p className="cl-muted">
-          {record.status === "Requested"
+          {isOpenInspection(record) && Date.parse(record.date) < Date.now()
+            ? record.status === "Requested"
+              ? "This time passed before the visit was confirmed. Choose a new one with Reschedule."
+              : "This time has passed. WASLA will add the result; if nobody came, choose a new time with Reschedule."
+            : record.status === "Requested"
             ? "WASLA Administration will assign an engineer and an estimated cost, then confirm the visit."
             : "Site inspections are managed by WASLA Administration and Engineering."}
         </p>
@@ -590,7 +681,7 @@ export default function ClientDetails({ overlay, data, account, apply, open, clo
                         <strong>{money(quote.proposedTotalAmount)}</strong>
                         {delta > 0 && <span className="cl-compare-delta">+{money(delta)} vs lowest</span>}
                       </div>
-                      <p className="cl-compare-summary">{quote.summary ?? "No scope summary provided."}</p>
+                      <p className="cl-compare-summary"><bdi>{quote.summary ?? "No scope summary provided."}</bdi></p>
                       <div className="cl-compare-foot">
                         <span>
                           Issued {dateOf(quote.issueDate)} · Valid until {quote.decisionStatus === "Pending" ? formatDueDate(quote.validUntilDate) : dateOf(quote.validUntilDate)}

@@ -346,3 +346,16 @@ test("an inspection keeps its work request's site address, for visits with no pr
   assert.deepEqual(booked.workRequestIds, [7]);
   assert.equal(mapSiteInspectionDto({ id: 4, projectId: 1, workRequestIds: [] }).siteAddress, null);
 });
+
+test("a request that hangs is given up and says whether something may have been saved", async () => {
+  const hanging = (url, { signal }) => new Promise((resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  const client = createApiClient({ baseUrl: "http://localhost:5080", fetchImpl: hanging, timeoutMs: 5 });
+  await assert.rejects(client.request("/api/v1/workspace"), (error) => error.isPendingBackend && /too long to answer/.test(error.message));
+  await assert.rejects(client.request("/api/v1/payments", { method: "POST", body: {} }), /whether this was saved/);
+
+  // The caller's own stop is still a plain abort, not a timeout.
+  const controller = new AbortController();
+  const stopped = createApiClient({ baseUrl: "http://localhost:5080", fetchImpl: hanging }).request("/x", { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(stopped, { name: "AbortError" });
+});

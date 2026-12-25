@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database, DbTx } from "../../config/database.js";
 import { administrator, clientQuotation, engineer, message, project, projectTask, userAccount, worker, workRequest } from "../../db/index.js";
-import type { AuthState } from "../../middleware/authenticate.js";
+import { ADMIN_TITLES, type AuthState } from "../../middleware/authenticate.js";
 import type { UserRole } from "../../shared/constants/domain.js";
 import { countRows, offsetOf, toPage, type PageFilter } from "../../shared/http/pagination.js";
 import { toIso } from "../../shared/utils/dto.js";
@@ -114,6 +114,20 @@ async function activeAdministrators(db: Database): Promise<Person[]> {
     .innerJoin(userAccount, eq(userAccount.User_ID, administrator.User_ID))
     .where(activeOnly)
     .orderBy(userAccount.Uname, userAccount.User_ID);
+}
+
+/**
+ * The same administrators for a client: the General Admins who handle requests, quotations and client
+ * payments first, then the Super Admin, then the Material Admins, who see none of a client's records.
+ */
+async function clientSupport(db: Database): Promise<Person[]> {
+  const order = sql`CASE ${administrator.Atitle} WHEN ${ADMIN_TITLES.general} THEN 0 WHEN ${ADMIN_TITLES.super} THEN 1 ELSE 2 END`;
+  return db
+    .select({ userId: userAccount.User_ID, name: userAccount.Uname })
+    .from(administrator)
+    .innerJoin(userAccount, eq(userAccount.User_ID, administrator.User_ID))
+    .where(activeOnly)
+    .orderBy(order, userAccount.Uname, userAccount.User_ID);
 }
 
 /** Active accounts with the given IDs. */
@@ -235,7 +249,7 @@ export async function listContacts(db: Database, viewer: AuthState): Promise<Mes
   switch (viewer.role) {
     case "Client": {
       const [admins, leaders] = await Promise.all([
-        activeAdministrators(db),
+        clientSupport(db),
         db
           .selectDistinct({ userId: userAccount.User_ID, name: userAccount.Uname })
           .from(project)

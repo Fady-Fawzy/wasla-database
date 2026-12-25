@@ -288,6 +288,10 @@
 .cl-app .cl-job > button:focus-visible { outline-offset: -3px; }
 .cl-job-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .cl-job-head strong { display: block; font-size: 16px; line-height: 1.35; }
+/* A title keeps its place on the left but reads in its own language's direction. */
+:is(.cl-job-head, .cl-next-visit) strong,
+.cl-project h3 { unicode-bidi: plaintext; text-align: match-parent; }
+.cl-job-head strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
 .cl-job small { color: var(--muted); font-size: 12px; }
 .cl-turn { flex: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--sand); color: var(--muted); font-size: max(11px, var(--text-min, 0px)); font-weight: 600; }
 .cl-job[data-turn="you"] .cl-turn { border-color: var(--accent-fill); background: var(--accent-fill); color: #fffdf8; }
@@ -329,7 +333,7 @@
 .cl-app .cl-timeline button:hover { background: var(--surface-subtle); }
 .cl-app .cl-timeline button:hover strong { text-decoration: underline; }
 .cl-timeline-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sand); color: var(--accent); }
-.cl-timeline strong { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.cl-timeline strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
 .cl-timeline :is(small, time) { color: var(--muted); font-size: 12px; }
 .cl-timeline time { white-space: nowrap; }
 .cl-app dialog .cl-timeline { padding-inline: 0; }

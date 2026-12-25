@@ -187,7 +187,7 @@ export default function Conversation({ thread, apply, extra, feedbackCopy = "Mes
           )}
           <div className="ws-msg-bubble">
             {item.subject && <span className="ws-msg-subject">{item.subject}</span>}
-            <p>{item.text}</p>
+            <p dir="auto">{item.text}</p>
             <small className="ws-msg-meta">
               {item.author} · <time dateTime={item.date}>{formatMessageTime(item.date)}</time>
             </small>
@@ -256,7 +256,10 @@ export default function Conversation({ thread, apply, extra, feedbackCopy = "Mes
         {!messages.length && <p className="ad-empty ws-chat-empty">No messages in this view.</p>}
       </div>
 
-      <form className="cl-compose" onSubmit={handleSubmit} onInvalidCapture={(event) => nudgeInvalidField(event.target)}>
+      {thread.canReply === false && (
+        <p className="ws-chat-closed" role="note">{thread.contact} is no longer one of your contacts, so this conversation is read-only. Use New message to reach WASLA.</p>
+      )}
+      {thread.canReply !== false && <form className="cl-compose" onSubmit={handleSubmit} onInvalidCapture={(event) => nudgeInvalidField(event.target)}>
         <div className="ws-compose-subject">
           <label htmlFor={"subject-" + thread.id}>Subject</label>
           <input
@@ -317,7 +320,7 @@ export default function Conversation({ thread, apply, extra, feedbackCopy = "Mes
         </div>
         {error && <p className="cl-error" role="alert">{error}</p>}
         {sent && <p role="status" className="cl-feedback">{sent}</p>}
-      </form>
+      </form>}
     </div>
   );
 }

@@ -3,6 +3,8 @@ import { API_BASE_URL } from "../demoConfig.js";
 
 const SENSITIVE_KEYS = new Set(["password", "upassword", "currentpassword", "newpassword", "confirmpassword", "token"]);
 const sessionExpiredListeners = new Set();
+/** On a weak connection a request can hang for minutes; after this long it is given up and reported. */
+const REQUEST_TIMEOUT_MS = 45_000;
 
 export class ApiError extends Error {
   constructor(message, { status = 0, title = "Request failed", detail = "", fieldErrors = {}, traceId = null, code = "API_ERROR", accountStatus = null } = {}) {
@@ -113,8 +115,39 @@ function toProblemMeta(status, problem) {
   return { status, title, detail, fieldErrors: errors, traceId, code, accountStatus };
 }
 
-export function createApiClient({ baseUrl = API_BASE_URL, fetchImpl = globalThis.fetch, onUnauthorized } = {}) {
-  async function requestWithMeta(path, { method = "GET", query, body, headers, signal, credentials = "include" } = {}) {
+export function createApiClient({ baseUrl = API_BASE_URL, fetchImpl = globalThis.fetch, onUnauthorized, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+  /** Runs `send(signal)` with a time limit, still stopping when the caller's own signal does. */
+  async function withTimeout(signal, method, send) {
+    const controller = new AbortController();
+    const stop = () => controller.abort(signal.reason);
+    if (signal?.aborted) stop();
+    signal?.addEventListener("abort", stop, { once: true });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    try {
+      return await send(controller.signal);
+    } catch (error) {
+      if (!timedOut) throw error;
+      throw new PendingBackendError(
+        method === "GET"
+          ? "WASLA is taking too long to answer. Check your internet connection and try again."
+          : "WASLA took too long to answer. Refresh the page to see whether this was saved before trying again.",
+        { status: 0, title: "Service unavailable" },
+      );
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
+    }
+  }
+
+  function requestWithMeta(path, options = {}) {
+    return withTimeout(options.signal, options.method ?? "GET", (signal) => send(path, { ...options, signal }));
+  }
+
+  async function send(path, { method = "GET", query, body, headers, signal, credentials = "include" } = {}) {
     if (typeof fetchImpl !== "function") {
       throw new PendingBackendError("Unable to connect from this browser environment.", { status: 0, title: "Service unavailable" });
     }
@@ -132,7 +165,7 @@ export function createApiClient({ baseUrl = API_BASE_URL, fetchImpl = globalThis
     } catch (error) {
       if (error?.name === "AbortError" || signal?.aborted) throw error;
       throw new PendingBackendError(
-        "Unable to reach the WASLA service right now. Please try again later.",
+        "Unable to reach the WASLA service right now. Check your internet connection and try again.",
         { status: 0, title: "Service unavailable" },
       );
     }

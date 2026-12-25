@@ -66,3 +66,18 @@ test("payment totals never go past the approved amount or divide by zero", () =>
   });
   assert.deepEqual([totals.remaining, totals.verifiedPercent, totals.checkingPercent, totals.checkingCount], [100, 90, 10, 1]);
 });
+
+test("a visit whose time passed unconfirmed asks for a new time; a confirmed one waits for WASLA", () => {
+  const requests = [request({ status: "Approved" })];
+  const visit = (status) => [{ id: 9, workRequestIds: [1], status, date: "2026-01-05T10:00:00Z" }];
+  const at = (status, now) => clientJobs({ requests, inspections: visit(status) }, Date.parse(now))[0];
+  assert.deepEqual([at("Requested", "2026-01-06").turn, ...at("Requested", "2026-01-06").target], ["you", "rescheduleForm", 9]);
+  assert.deepEqual([at("Scheduled", "2026-01-06").turn, ...at("Scheduled", "2026-01-06").target], ["wasla", "inspections", 9]);
+  assert.equal(at("Requested", "2026-01-04").state, "Visit requested");
+  assert.equal(at("In progress", "2026-01-06").state, "Visit under way");
+});
+
+test("booking from a job opens the form on that job's request", () => {
+  const job = clientJobs({ requests: [request({ status: "Approved" })] })[0];
+  assert.deepEqual(job.target, ["inspectionForm", undefined, undefined, { workRequestId: 1 }]);
+});

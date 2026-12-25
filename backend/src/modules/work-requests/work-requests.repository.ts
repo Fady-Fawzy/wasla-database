@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, inArray, ne, notExists, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, ne, notExists, or, sql } from "drizzle-orm";
 import type { Database, DbTx } from "../../config/database.js";
 import type { AuthState } from "../../middleware/authenticate.js";
 import { clientQuotation, siteInspection, userAccount, workRequest, workRequestSiteInspection } from "../../db/index.js";
@@ -6,6 +6,7 @@ import { INSPECTION_STATUSES } from "../inspections/inspections.repository.js";
 import { offsetOf, toPage, type PageFilter } from "../../shared/http/pagination.js";
 import { ConflictError, NotFoundError } from "../../shared/errors/app-error.js";
 import { toIso } from "../../shared/utils/dto.js";
+import { lockForResend } from "../../shared/utils/resend.js";
 
 export interface WorkRequestListFilter extends PageFilter {
   clientId?: number;
@@ -91,20 +92,41 @@ export interface WorkRequestFields {
   siteAddress: string;
 }
 
-/** CLIENT-002: a Client submits a work request. The server sets the client, the time and the Pending status. */
+/**
+ * CLIENT-002: a Client submits a work request. The server sets the client, the time and the Pending
+ * status. The same request sent again within minutes answers with the one already stored.
+ */
 export async function createWorkRequest(db: Database, clientId: number, input: WorkRequestFields) {
-  const [created] = await db
-    .insert(workRequest)
-    .values({
-      WRtitle: input.title,
-      WRdescription: input.description,
-      WRsite_address: input.siteAddress,
-      WRsubmission_date: new Date(),
-      WRstatus: WORK_REQUEST_PENDING,
-      Client_id: clientId,
-    })
-    .returning({ id: workRequest.WR_ID });
-  return loadWorkRequest(db, created!.id);
+  return db.transaction(async (tx) => {
+    const since = await lockForResend(tx, clientId);
+    const [sent] = await tx
+      .select({ id: workRequest.WR_ID })
+      .from(workRequest)
+      .where(
+        and(
+          eq(workRequest.Client_id, clientId),
+          eq(workRequest.WRstatus, WORK_REQUEST_PENDING),
+          eq(workRequest.WRtitle, input.title),
+          eq(workRequest.WRdescription, input.description),
+          eq(workRequest.WRsite_address, input.siteAddress),
+          gte(workRequest.WRsubmission_date, since),
+        ),
+      )
+      .limit(1);
+    if (sent) return loadWorkRequest(tx, sent.id);
+    const [created] = await tx
+      .insert(workRequest)
+      .values({
+        WRtitle: input.title,
+        WRdescription: input.description,
+        WRsite_address: input.siteAddress,
+        WRsubmission_date: new Date(),
+        WRstatus: WORK_REQUEST_PENDING,
+        Client_id: clientId,
+      })
+      .returning({ id: workRequest.WR_ID });
+    return loadWorkRequest(tx, created!.id);
+  });
 }
 
 async function loadWorkRequest(db: Pick<Database, "select">, wrId: number) {
