@@ -1,19 +1,14 @@
-// These screens render schema-aligned Client overview, records, direct messages and profile settings.
+// The client's record lists and direct messages. The first page is in ClientOverview.jsx.
 import { useDeferredValue, useId, useMemo, useState } from "react";
-import { Link } from "react-router";
 import {
-  ArrowRight, ArrowUpRight, Building2, CalendarDays, CheckCircle2, ChevronDown, ChevronRight,
-  ClipboardList, Clock3, FileCheck2, Mail, MessageSquareWarning, Plus, Search, SlidersHorizontal, Wallet,
+  CheckCircle2, Clock3, FileCheck2, Plus, Search, SlidersHorizontal, Wallet,
 } from "lucide-react";
 import Conversation, { ContactThreads } from "../../components/Conversation";
-import ActionList from "../../components/ActionList";
 export { Conversation };
-import SitePhoto from "../../components/SitePhoto";
-import { AnimatedNumber, Badge, DataTable, DueDate, EmptyRecords, OpenLink, Panel, Progress, Select, TabButton } from "../../components/DashboardUI";
-import { formatDate, formatDateTime, formatDueDate, toIsoDatePart } from "../../utils/dateFormat";
+import { Badge, DataTable, DueDate, EmptyRecords, OpenLink, Panel, Progress, Select, TabButton } from "../../components/DashboardUI";
+import { formatDate, formatDateTime } from "../../utils/dateFormat";
 import { money } from "../admin/operations";
-import { day } from "../admin/demoData";
-import { clientPolicy } from "./clientState";
+import { paymentTotals } from "./clientJobs";
 import { deriveDisplayRef } from "../../services/api/mappers";
 
 const recordSections = {
@@ -41,15 +36,11 @@ const visitOf = (value) => formatDateTime(value);
  * WASLA has verified as paid, what is still being checked, and what is left to pay.
  */
 function PaymentSummary({ data }) {
-  const sum = (items, pick) => items.reduce((total, item) => total + (Number(pick(item)) || 0), 0);
-  const approved = sum(data.projects, (project) => project.approvedBudget);
-  const verified = sum(data.payments.filter((p) => p.status === "Verified"), (p) => p.amount);
-  const checking = data.payments.filter((p) => p.status === "Pending");
-  const remaining = Math.max(0, approved - verified);
+  const { approved, verified, verifiedPercent, checking, checkingCount, remaining } = paymentTotals(data);
   const tiles = [
     ["Approved for your projects", money(approved), FileCheck2, `${data.projects.length} project${data.projects.length === 1 ? "" : "s"}`],
-    ["Verified as paid", money(verified), CheckCircle2, approved ? `${Math.round((verified / approved) * 100)}% of approved` : "No approved budget yet"],
-    ["Awaiting verification", money(sum(checking, (p) => p.amount)), Clock3, `${checking.length} payment${checking.length === 1 ? "" : "s"} being checked`],
+    ["Verified as paid", money(verified), CheckCircle2, approved ? `${verifiedPercent}% of approved` : "No approved budget yet"],
+    ["Awaiting verification", money(checking), Clock3, `${checkingCount} payment${checkingCount === 1 ? "" : "s"} being checked`],
     ["Left to pay", money(remaining), Wallet, "Approved minus verified"],
   ];
   return (
@@ -87,146 +78,6 @@ function ProjectCard({ project, open }) {
   );
 }
 
-export function Overview({ account, data, open, pathFor, showHomeActivity = true }) {
-  const [showAll, setShowAll] = useState(false);
-  const activeProjects = data.projects.filter((item) => item.status !== "Completed");
-  const pendingRequests = data.requests.filter((item) => item.status === "Pending");
-  const actionableQuotes = data.quotations.filter(clientPolicy.quoteDecision);
-  const openComplaints = data.complaints.filter((item) => item.status === "Open");
-  const today = day();
-  const nextVisit = data.inspections
-    .filter((item) => item.status === "Scheduled" && toIsoDatePart(item.date) >= today)
-    .sort((first, second) => String(first.date).localeCompare(String(second.date)))[0];
-
-  const kpis = [
-    ["Active projects", activeProjects.length, Building2, "projects"],
-    ["Pending requests", pendingRequests.length, ClipboardList, "requests"],
-    ["Quotations awaiting decision", actionableQuotes.length, FileCheck2, "quotes"],
-    ["Open complaints", openComplaints.length, MessageSquareWarning, "complaints"],
-  ];
-
-  // Each action leads with what it is about (the request by name), then the reference and the deciding detail.
-  const requestTitle = (id) => data.requests.find((request) => request.id === id)?.title;
-  const actionOf = {
-    quotes: (item) => ({
-      label: `${item.displayRef} · Your decision needed`,
-      title: requestTitle(item.workRequestId) ?? item.summary ?? item.displayRef,
-      subtitle: money(item.proposedTotalAmount) + (item.validUntilDate ? ` · Valid until ${formatDueDate(item.validUntilDate)}` : ""),
-      Icon: FileCheck2,
-    }),
-    requests: (item) => ({ label: `${item.displayRef} · Waiting for WASLA to review`, subtitle: item.siteAddress, Icon: ClipboardList }),
-    complaints: (item) => ({ label: `${item.displayRef} · Open complaint · WASLA is handling it`, subtitle: dateOf(item.sentDate), Icon: MessageSquareWarning }),
-  };
-  const toAction = (kind, item) => ({
-    key: kind + "-" + item.id,
-    kind,
-    item,
-    title: item.title ?? item.subject ?? item.displayRef,
-    ...actionOf[kind](item),
-  });
-  const actions = [
-    ...actionableQuotes.map((item) => toAction("quotes", item)),
-    ...pendingRequests.map((item) => toAction("requests", item)),
-    ...openComplaints.map((item) => toAction("complaints", item)),
-  ];
-  const stillWaiting = {
-    quotes: clientPolicy.quoteDecision,
-    requests: (item) => item.status === "Pending",
-    complaints: (item) => item.status === "Open",
-  };
-  const collection = { quotes: data.quotations, requests: data.requests, complaints: data.complaints };
-  const resolvedAction = (entry) => {
-    const current = collection[entry.kind]?.find((item) => item.id === entry.item.id);
-    return current && !stillWaiting[entry.kind](current) ? toAction(entry.kind, current) : null;
-  };
-  const shownActions = showAll ? actions : actions.slice(0, 3);
-
-  return (
-    <>
-      <section className="cl-welcome">
-        <div className="cl-welcome-copy">
-          <span>Client Workspace · {account.displayRef ?? "WASLA"}</span>
-          <h1>Welcome back, {account.name}</h1>
-          <p>Submit work requests, review quotations and follow your construction projects.</p>
-          <Button onClick={() => open("requestForm")}><Plus size={18} aria-hidden="true" /> Submit new request</Button>
-        </div>
-        <div className="cl-site-photo">
-          <SitePhoto photo="planning" width="960" height="640" fetchPriority="high" />
-          {nextVisit && (
-            <button type="button" className="cl-next-visit" onClick={() => open("inspections", nextVisit.id)}>
-              <CalendarDays size={20} aria-hidden="true" />
-              <span><small>Next site visit · {visitOf(nextVisit.date)}</small><strong>{nextVisit.displayRef} · {nextVisit.description}</strong></span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </section>
-
-      <div className="cl-kpis" role="group" aria-label="Workspace totals">
-        {kpis.map(([label, value, Icon, kind]) => (
-          <Link key={label} to={pathFor(kind)}>
-            <span className="cl-kpi-icon"><Icon size={18} aria-hidden="true" /></span>
-            <ArrowUpRight size={16} aria-hidden="true" />
-            <strong><AnimatedNumber value={value} /></strong><span>{label}</span>
-          </Link>
-        ))}
-      </div>
-
-      <div className="cl-overview-grid">
-        <Panel title="Open items" className="cl-pending" extra={<span className="cl-action-count"><AnimatedNumber value={actions.length} /></span>}>
-          <ActionList
-            id="client-pending-actions"
-            className="cl-action-list"
-            iconClassName="cl-action-icon"
-            items={shownActions}
-            open={open}
-            resolvedOf={resolvedAction}
-            // A sibling quotation closes without its own decision when another one on the request is accepted.
-            statusOf={(item) => {
-              const status = item.status ?? item.decisionStatus;
-              return status === "Pending" ? "Not selected" : status;
-            }}
-            empty="You’re all caught up."
-          />
-          {actions.length > 3 && (
-            <button
-              className="cl-expand-actions"
-              type="button"
-              aria-expanded={showAll}
-              aria-controls="client-pending-actions"
-              onClick={() => setShowAll(!showAll)}
-            >
-              {showAll ? "Show fewer actions" : "Show all " + actions.length + " actions"}<ChevronDown size={16} aria-hidden="true" />
-            </button>
-          )}
-        </Panel>
-
-        <Panel
-          title="My active projects"
-          className="cl-active"
-          extra={<Link className="cl-text-link" to={pathFor("projects")}>All projects <ArrowRight size={15} aria-hidden="true" /></Link>}
-        >
-          <div className="cl-project-grid">{activeProjects.map((project) => <ProjectCard key={project.id} project={project} open={open} />)}</div>
-          {activeProjects.length === 0 && <p className="ad-empty">You have no active projects yet.</p>}
-        </Panel>
-
-        {showHomeActivity && (
-          <Panel title="Workspace activity summary" className="cl-recent">
-            <ul className="cl-activity cl-panel-list">
-              {data.activityItems.slice(0, 6).map((item) => (
-                <li key={item.id}>
-                  <div><OpenLink onClick={() => open(item.kind, item.recordId)}>{item.title}</OpenLink><small>{dateOf(item.date)}</small></div>
-                </li>
-              ))}
-            </ul>
-            {data.activityItems.length === 0 && <p className="ad-empty">Recent activity from your workspace will appear here.</p>}
-          </Panel>
-        )}
-      </div>
-    </>
-  );
-}
-
 function RecordRows({ section, open, rows, data, empty }) {
   const badge = (row) => <Badge>{row.status ?? row.decisionStatus}</Badge>;
   // Lookups built once per data change instead of a scan per cell.
@@ -248,6 +99,8 @@ function RecordRows({ section, open, rows, data, empty }) {
   }, [data.projects, data.requests, data.quotations]);
   const projectLabel = (id) => lookups.projectNames.get(id) ?? `Project #${id}`;
   const requestLabel = (id) => lookups.requestRefs.get(id) ?? deriveDisplayRef("WR", id);
+
+  const hasOptions = (row) => (lookups.quotesPerRequest.get(row.workRequestId) ?? 0) > 1;
 
   const columns = {
     requests: [
@@ -275,9 +128,8 @@ function RecordRows({ section, open, rows, data, empty }) {
       ["Proposed total", (r) => money(r.proposedTotalAmount)],
       ["Valid until", (r) => r.decisionStatus === "Pending" ? <DueDate value={r.validUntilDate} pastLabel="Expired" /> : dateOf(r.validUntilDate)],
       ["Decision", (r) => <Badge>{r.decisionStatus === "Pending" ? "Awaiting you" : r.decisionStatus}</Badge>],
-      ["Compare", (r) => (lookups.quotesPerRequest.get(r.workRequestId) ?? 0) > 1
-        ? <OpenLink onClick={() => open("compare", r.workRequestId)}>Compare options</OpenLink>
-        : "—"],
+      // Only there when a request has options to compare, so no card or row shows an empty one.
+      ...(rows.some(hasOptions) ? [["Compare", (r) => hasOptions(r) && <OpenLink onClick={() => open("compare", r.workRequestId)}>Compare options</OpenLink>]] : []),
     ],
     payments: [
       ["Payment", (r) => <OpenLink onClick={() => open("payments", r.id)}>{r.payRef}</OpenLink>],

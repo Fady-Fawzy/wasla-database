@@ -10,10 +10,9 @@ import DashboardHeader, { PortalAccountMenu, WorkspaceBrand } from "../../compon
 import PhoneNavigation from "../../components/PhoneNavigation";
 import WorkspaceGate from "../../components/common/WorkspaceGate";
 import { NestedNotFoundPanel, ProtectedRoute } from "../../components/common/ProtectedRoute";
-import { Dialog, NavMarker, OpenLink, PortalNotice, ReloadErrorBanner, dialogIsClosing, dismissDialog } from "../../components/DashboardUI";
+import { Dialog, NavMarker, PortalNotice, ReloadErrorBanner, dialogIsClosing, dismissDialog } from "../../components/DashboardUI";
 import { useAuth } from "../../context/AuthContext";
 import { useAsyncResource, useBackgroundRefresh } from "../../hooks/useAsyncResource";
-import { dateText } from "../admin/operations";
 import { PendingBackendError } from "../../services/api/apiClient";
 import {
   complaintService,
@@ -26,7 +25,8 @@ import {
 import { createDemoWorkspace, executeDemoCommand, viewClientWorkspace } from "../../services/demoWorkspace";
 import { clientAccounts } from "./demoData";
 import { clientActivity, clientPolicy } from "./clientState";
-import { Messages, Overview, Records } from "./ClientSections";
+import { Messages, Records } from "./ClientSections";
+import Overview, { ActivityList } from "./ClientOverview";
 import ClientDetails from "./ClientDetails";
 import "../../styles/dashboardTokens.css";
 import "../../styles/dashboardPrimitives.css";
@@ -359,16 +359,10 @@ function ClientShellView({ account: sourceAccount, data, apply, isDevPreview, cl
         <Dialog title="Client navigation menu" close={close} drawer customHeader><div className="cl-mobile-nav"><Navigation close={close} /></div></Dialog>
       )}
       {overlay?.kind === "activity" && (
-        <Dialog title="Workspace activity summary" close={close} drawer>
+        <Dialog title="Recent activity" close={close} drawer>
           <div className="ad-detail-body">
             <p className="cl-muted">Recent items across your requests, quotations, inspections, and complaints.</p>
-            <ul className="cl-activity">
-              {data.activityItems.map((entry) => (
-                <li key={entry.id}>
-                  <div><OpenLink onClick={() => open(entry.kind, entry.recordId)}>{entry.title}</OpenLink><small>{dateText(entry.date)}</small></div>
-                </li>
-              ))}
-            </ul>
+            <ActivityList items={data.activityItems} open={open} />
             {!data.activityItems.length && <p className="ad-empty">You are caught up on all items.</p>}
           </div>
         </Dialog>

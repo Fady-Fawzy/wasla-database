@@ -168,9 +168,9 @@ function RecordForm({ kind, record, data, apply, close, subject, preset }) {
       <form ref={formRef} className="ad-detail-body cl-form" onSubmit={review} hidden={Boolean(pending)}>
         {kind === "requestForm" && (
           <>
-            <label>Request title<input name="title" required maxLength={FIELD_LIMITS.WRtitle} defaultValue={record?.title ?? ""} /></label>
-            <label>Description<textarea name="description" rows={4} required maxLength={2000} defaultValue={record?.description ?? ""} /></label>
-            <label>Site address<input name="siteAddress" required maxLength={FIELD_LIMITS.WRsite_address} defaultValue={record?.siteAddress ?? ""} /></label>
+            <label>Request title<input name="title" required maxLength={FIELD_LIMITS.WRtitle} placeholder="e.g. Boundary wall for a warehouse" defaultValue={record?.title ?? ""} /></label>
+            <label>Description<textarea name="description" rows={4} required maxLength={2000} placeholder="What should be built, the approximate size, and when you need it" defaultValue={record?.description ?? ""} /></label>
+            <label>Site address<input name="siteAddress" required maxLength={FIELD_LIMITS.WRsite_address} placeholder="Street, area and city" defaultValue={record?.siteAddress ?? ""} /></label>
           </>
         )}
         {kind === "paymentForm" && (

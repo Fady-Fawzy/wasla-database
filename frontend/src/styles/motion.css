@@ -24,6 +24,14 @@
     backdrop-filter: none !important;
   }
 
+  /* "*" does not reach the layer behind an open dialog; blurring the page there is the slowest of all. */
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
   /* Progress still has to look like progress. */
   .signin-spinner,
   .ws-gate[data-kind="loading"] .ws-gate-card::after {
