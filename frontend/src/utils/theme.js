@@ -1,6 +1,8 @@
 // Applies the global WASLA light/dark theme across all portals and auth screens. Every visit and every
 // account starts light. Dark comes only from pressing a theme control, and lasts until the tab closes or
 // the user signs out.
+import { isPhone } from "./phone.js";
+
 const STORAGE_KEY = "wasla.theme";
 const listeners = new Set();
 const PAPER = { light: "#f5f2eb", dark: "#14191b" };
@@ -43,7 +45,8 @@ export function themeOrigin(el) {
 /**
  * @param origin optional { x, y } viewport point (the toggle that was pressed). When given, dark spreads
  *               out from that point and light is the dark closing back into it, so the change is seen
- *               to come from (and return to) the control.
+ *               to come from (and return to) the control. Phones and tablets switch at once instead: the
+ *               effect copies the whole page twice, which froze phones for up to half a second.
  */
 export function setTheme(theme, origin) {
   const next = theme === "dark" ? "dark" : "light";
@@ -58,6 +61,14 @@ export function setTheme(theme, origin) {
     applyTheme(next);
     for (const listener of listeners) listener();
   };
+  if (isPhone() && typeof document !== "undefined") {
+    // Without this every colour on the page would fade separately, repainting it for many frames.
+    const { classList } = document.documentElement;
+    classList.add("ws-theme-instant");
+    commit();
+    setTimeout(() => classList.remove("ws-theme-instant"), 120);
+    return next;
+  }
   if (
     typeof document !== "undefined" &&
     document.visibilityState === "visible" &&

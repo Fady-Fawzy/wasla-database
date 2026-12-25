@@ -7,6 +7,13 @@
  * - Phones get shorter distances and durations, and no endless decorative loops.
  * The JavaScript twin of these values lives in src/utils/motion.js. */
 
+/* Set by utils/theme.js while a phone or tablet changes theme, so the new colours land in one paint. */
+html.ws-theme-instant *,
+html.ws-theme-instant *::before,
+html.ws-theme-instant *::after {
+  transition: none !important;
+}
+
 :root {
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);

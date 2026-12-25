@@ -6,6 +6,7 @@
 //   night-shift floodlights in Dark mode
 // - Pointer-led rig, quiet architectural detail and a persistent completed handover
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { PHONE_QUERY } from "../../utils/phone";
 import { getTheme, setTheme, subscribeTheme, themeOrigin } from "../../utils/theme";
 import { advanceDampedMotion, cinematicEase, getAutoResumeState, getCycleOpacity, getPointerTarget, sampleUnloading } from "./constructionMotion";
 
@@ -133,6 +134,9 @@ function SiteWorker({ bodyRef, clipboard = false }) {
     </g>
   );
 }
+
+// How long the scene keeps moving on a phone or tablet after it was last touched.
+const TOUCH_AWAKE_MS = 8000;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -461,11 +465,15 @@ function AnimatedConstruction({
     let lastTs = performance.now();
     let running = false;
     let onScreen = true;
+    // On phones and tablets the scene is still until it is touched: redrawing it took over half of a phone's
+    // main thread for as long as the sign-in page was open.
+    let resting = false;
+    let restTimer = 0;
 
-    // The loop runs only while the scene is visible and not paused; it stops itself otherwise, so a
+    // The loop runs only while the scene is visible, awake and not paused; it stops itself otherwise, so a
     // paused or scrolled-away scene costs no frames at all. (Hidden tabs already get no frames.)
     const start = () => {
-      if (running || sim.paused || !onScreen) return;
+      if (running || sim.paused || resting || !onScreen) return;
       running = true;
       lastTs = performance.now();
       rafId = window.requestAnimationFrame(step);
@@ -473,7 +481,7 @@ function AnimatedConstruction({
     resumeLoopRef.current = start;
 
     const step = (now) => {
-      if (sim.paused || !onScreen) {
+      if (sim.paused || resting || !onScreen) {
         running = false;
         return;
       }
@@ -891,8 +899,39 @@ function AnimatedConstruction({
       : null;
     if (observer) observer.observe(scene);
 
-    start();
+    const phoneQuery = window.matchMedia(PHONE_QUERY);
+    const setResting = (next) => {
+      resting = next;
+      if (scene) {
+        if (next) scene.dataset.resting = "true";
+        else delete scene.dataset.resting;
+      }
+      start();
+    };
+    const restWhenIdle = () => {
+      // Let a drag or a beam on its way down finish first.
+      if (sim.dragging || sim.manualAction !== "idle") restTimer = window.setTimeout(restWhenIdle, 1000);
+      else setResting(true);
+    };
+    const wake = () => {
+      if (!phoneQuery.matches) return;
+      window.clearTimeout(restTimer);
+      restTimer = window.setTimeout(restWhenIdle, TOUCH_AWAKE_MS);
+      setResting(false);
+    };
+    const onDeviceChange = () => {
+      window.clearTimeout(restTimer);
+      setResting(phoneQuery.matches);
+    };
+    const wakeEvents = ["pointerdown", "pointermove", "keydown"];
+    for (const type of wakeEvents) scene?.addEventListener(type, wake);
+    phoneQuery.addEventListener("change", onDeviceChange);
+
+    setResting(phoneQuery.matches);
     return () => {
+      window.clearTimeout(restTimer);
+      for (const type of wakeEvents) scene?.removeEventListener(type, wake);
+      phoneQuery.removeEventListener("change", onDeviceChange);
       window.cancelAnimationFrame(rafId);
       running = false;
       resumeLoopRef.current = () => {};

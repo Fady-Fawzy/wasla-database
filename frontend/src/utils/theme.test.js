@@ -16,7 +16,7 @@ function openTab({ local = memoryStorage(), session = memoryStorage() } = {}) {
   globalThis.sessionStorage = session;
   // The device asks for dark: the site must not follow it.
   globalThis.window = { matchMedia: () => ({ matches: true }) };
-  globalThis.document = { documentElement: { dataset: {}, style: {} }, querySelector: () => null, visibilityState: "visible" };
+  globalThis.document = { documentElement: { dataset: {}, style: {}, classList: { add() {}, remove() {} } }, querySelector: () => null, visibilityState: "visible" };
   return { local, session };
 }
 
