@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { ENABLE_DEMO_SUPPLIER_SWITCHER, ENABLE_DEMO_WORKER_SWITCHER } from "./services/demoConfig";
 import WorkspaceGate from "./components/common/WorkspaceGate";
 import { ProtectedRoute, SystemStatusPage } from "./components/common/ProtectedRoute";
+import { loadPage } from "./utils/loadPage";
 
 // Each entry is its own chunk: a dashboard visit never downloads the auth scene, and a sign-in never
 // downloads a dashboard.
@@ -16,12 +17,12 @@ const loadDashboard = {
   supplier: () => import("./pages/supplier/SupplierPage"),
   worker: () => import("./pages/worker/WorkerPage"),
 };
-const AuthEntry = lazy(() => import("./pages/auth/AuthEntry"));
-const AdminPage = lazy(loadDashboard.admin);
-const ClientPage = lazy(loadDashboard.client);
-const EngineerPage = lazy(loadDashboard.engineer);
-const SupplierPage = lazy(loadDashboard.supplier);
-const WorkerPage = lazy(loadDashboard.worker);
+const AuthEntry = lazy(loadPage(() => import("./pages/auth/AuthEntry")));
+const AdminPage = lazy(loadPage(loadDashboard.admin));
+const ClientPage = lazy(loadPage(loadDashboard.client));
+const EngineerPage = lazy(loadPage(loadDashboard.engineer));
+const SupplierPage = lazy(loadPage(loadDashboard.supplier));
+const WorkerPage = lazy(loadPage(loadDashboard.worker));
 
 // Opened on a dashboard address: download its code while the session is being checked, not after.
 // A failed download is ignored here; the lazy page above reports it.
@@ -29,7 +30,7 @@ const openedOn = window.location.pathname.split("/")[1];
 if (Object.hasOwn(loadDashboard, openedOn)) loadDashboard[openedOn]().catch(() => {});
 
 // <m.*> components carry no animation code; LazyMotion fetches it in its own chunk alongside the page.
-const loadMotionFeatures = () => import("./utils/motionFeatures").then((module) => module.default);
+const loadMotionFeatures = loadPage(() => import("./utils/motionFeatures").then((module) => module.default));
 
 export default function App() {
   const accountExitGuard = useRef(null);

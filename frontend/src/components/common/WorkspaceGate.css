@@ -11,7 +11,8 @@
   position: relative;
   overflow: hidden;
   overflow: clip;
-  width: min(560px, 100%);
+  /* The app shell keeps its own side padding for notches, so the gap to the screen edge is set here. */
+  width: min(560px, 100% - 32px);
   padding: clamp(22px, 3.2vw, 34px);
   display: grid;
   gap: 14px;

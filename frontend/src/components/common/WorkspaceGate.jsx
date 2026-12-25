@@ -87,6 +87,13 @@ const GATE_COPY = {
     description: "We could not load your workspace data right now. Please try again in a moment.",
     pageTitle: "Unable to Load Workspace",
   },
+  "page-failed": {
+    icon: AlertCircle,
+    badge: "Page error",
+    title: "This page didn’t open",
+    description: "Something went wrong while opening it. Check your connection, then try again.",
+    pageTitle: "Page Didn’t Open",
+  },
   "unsupported-feature": {
     icon: Info,
     badge: "Unavailable",
@@ -131,7 +138,7 @@ export default function WorkspaceGate({
         </div>
         <div className="ws-gate-meta">
           <Icon size={20} aria-hidden="true" />
-          <span className={`ad-badge ${["forbidden", "role-restricted", "pending-account", "session-expired", "error"].includes(kind) ? "amber" : "gray"}`}>{config.badge}</span>
+          <span className={`ad-badge ${["forbidden", "role-restricted", "pending-account", "session-expired", "error", "page-failed"].includes(kind) ? "amber" : "gray"}`}>{config.badge}</span>
         </div>
         <h1 id="ws-gate-heading">{title ?? config.title}</h1>
         <p>{description ?? config.description}</p>
