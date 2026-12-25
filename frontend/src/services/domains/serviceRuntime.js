@@ -62,13 +62,14 @@ export async function fetchAllPages(loadPage, pageSize = 100) {
   }
 }
 
+// Mappers take lookups as later parameters, so they must not receive the index and array that map() adds.
 export function normalizePage(payload, mapItem) {
   if (Array.isArray(payload)) {
-    return { items: payload.map(mapItem), total: payload.length, page: 1, pageSize: payload.length || 20 };
+    return { items: payload.map((item) => mapItem(item)), total: payload.length, page: 1, pageSize: payload.length || 20 };
   }
   const rawItems = Array.isArray(payload?.items) ? payload.items : [];
   return {
-    items: rawItems.map(mapItem),
+    items: rawItems.map((item) => mapItem(item)),
     total: Number(payload?.total ?? rawItems.length),
     page: Number(payload?.page ?? 1),
     pageSize: Number(payload?.pageSize ?? (rawItems.length || 20)),
