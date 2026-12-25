@@ -9,6 +9,7 @@ import { accountService, authService } from "../services/domains/index.js";
 import { updateMyProfile } from "../services/domains/profileService.js";
 import { clearChatDrafts } from "../utils/chatDrafts.js";
 import { clearResourceCache } from "../utils/resourceCache.js";
+import { resetTheme } from "../utils/theme.js";
 
 const AuthContext = createContext(null);
 
@@ -87,6 +88,7 @@ export function AuthProvider({ children }) {
       setUser(null);
       setStatus("unauthenticated");
       if (!wasSignedIn) return;
+      resetTheme();
       setSessionExpired(true);
       setError(expired?.message || "Your session has expired. Sign in again.");
     });
@@ -123,6 +125,7 @@ export function AuthProvider({ children }) {
     } finally {
       clearChatDrafts();
       clearResourceCache();
+      resetTheme();
       setUser(null);
       setStatus("unauthenticated");
       setSessionExpired(false);

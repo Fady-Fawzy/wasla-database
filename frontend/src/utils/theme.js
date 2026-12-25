@@ -1,4 +1,6 @@
-// Persists and applies the global WASLA light/dark theme across all portals and auth screens.
+// Applies the global WASLA light/dark theme across all portals and auth screens. Every visit and every
+// account starts light. Dark comes only from pressing a theme control, and lasts until the tab closes or
+// the user signs out.
 const STORAGE_KEY = "wasla.theme";
 const listeners = new Set();
 const PAPER = { light: "#f5f2eb", dark: "#14191b" };
@@ -9,8 +11,12 @@ export function getTheme() {
     const attr = document.documentElement.dataset.theme;
     if (attr === "dark" || attr === "light") return attr;
   }
+  return savedTheme();
+}
+
+function savedTheme() {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light";
+    return sessionStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light";
   } catch {
     return "light";
   }
@@ -20,7 +26,8 @@ export function applyTheme(theme) {
   const next = theme === "dark" ? "dark" : "light";
   if (typeof document !== "undefined") {
     document.documentElement.dataset.theme = next;
-    document.documentElement.style.colorScheme = next;
+    // "only" stops browsers with an automatic dark mode from darkening the light theme themselves.
+    document.documentElement.style.colorScheme = next === "light" ? "only light" : "dark";
     // Phone browsers tint the status bar and toolbar with this; keep it on the page's paper colour.
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", PAPER[next]);
   }
@@ -41,7 +48,7 @@ export function themeOrigin(el) {
 export function setTheme(theme, origin) {
   const next = theme === "dark" ? "dark" : "light";
   try {
-    localStorage.setItem(STORAGE_KEY, next);
+    sessionStorage.setItem(STORAGE_KEY, next);
   } catch {
     // Ignore storage errors in restricted contexts while keeping live DOM state updated.
   }
@@ -110,13 +117,24 @@ export function setTheme(theme, origin) {
 }
 
 export function initTheme() {
-  let initial = "light";
   try {
-    initial = localStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light";
+    // Earlier versions kept the choice here for good, for every account on the device.
+    localStorage.removeItem(STORAGE_KEY);
   } catch {
-    initial = "light";
+    // Nothing to clear when the browser blocks storage.
   }
-  return applyTheme(initial);
+  return applyTheme(savedTheme());
+}
+
+/** Back to light when a session ends, so the next account doesn't inherit this one's choice. */
+export function resetTheme() {
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // The live page still goes back to light.
+  }
+  applyTheme("light");
+  for (const listener of listeners) listener();
 }
 
 export function subscribeTheme(listener) {
