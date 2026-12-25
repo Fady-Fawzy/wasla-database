@@ -1191,7 +1191,8 @@ function AnimatedConstruction({
         onClickCapture={event => {
           if (event.detail && simRef.current.suppressClick) event.stopPropagation();
         }}
-        viewBox="0 0 900 180"
+        // Phones frame the tower and crane, so they are drawn large; the rest of the street runs off both edges.
+        viewBox={still ? "425 0 315 160" : "0 0 900 180"}
         preserveAspectRatio="xMidYMax meet"
         focusable="false"
       >
@@ -1754,10 +1755,6 @@ function AnimatedConstruction({
           <line x1="773" y1="158" x2="773" y2="164" />
         </g>
       </svg>
-
-      <p className="construction-touch-hint">
-        {isComplete ? "Tap the finished building to build again" : "Drag across to aim, then down to place steel"}
-      </p>
 
       <p id={`${idPrefix}-instructions`} className="construction-instructions">
         Move your pointer to guide the crane; leave the scene to resume the crew.
