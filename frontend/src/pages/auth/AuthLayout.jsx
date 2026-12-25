@@ -10,7 +10,6 @@ import BrandingPanel from "../../components/auth/BrandingPanel";
 import AnimatedConstruction from "../../components/auth/AnimatedConstruction";
 import { getTheme, setTheme, subscribeTheme, themeOrigin } from "../../utils/theme";
 import { useAuth } from "../../context/AuthContext";
-import { useIsPhone } from "../../hooks/useStill";
 import SignInPage from "./SignInPage";
 import SignUpPage from "./SignUpPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "./PasswordRecoveryPages";
@@ -85,7 +84,6 @@ export default function AuthLayout() {
         ? "Reset password · WASLA"
         : "Sign in · WASLA";
   const auth = useAuth();
-  const still = useIsPhone();
   const previousView = useRef(viewKey);
   const switchedRef = useRef(false);
   const [resizing, setResizing] = useState(false);
@@ -110,13 +108,6 @@ export default function AuthLayout() {
     }
   }, [viewKey]);
 
-  // Phones swap the forms at once, so there is no animation end to move the focus on.
-  useEffect(() => {
-    if (!still || !switchedRef.current) return;
-    switchedRef.current = false;
-    document.getElementById(headingId)?.focus({ preventScroll: true });
-  }, [still, viewKey, headingId]);
-
   useEffect(() => {
     let timer = 0;
     function onResize() {
@@ -130,26 +121,6 @@ export default function AuthLayout() {
       window.clearTimeout(timer);
     };
   }, []);
-
-  const view = (
-    <>
-      {viewKey === "sign-in" && (
-        <SignInPage
-          demoEmailRequest={demoEmailRequest}
-          onFormProgress={setFormProgress}
-        />
-      )}
-      {viewKey === "sign-up" && (
-        <SignUpPage
-          selectedAccountType={selectedSignUpType}
-          onSelectAccountType={setSelectedSignUpType}
-          onFormProgress={setFormProgress}
-        />
-      )}
-      {viewKey === "forgot" && <ForgotPasswordPage />}
-      {viewKey === "reset" && <ResetPasswordPage />}
-    </>
-  );
 
   return (
     <MotionConfig reducedMotion="user">
@@ -185,7 +156,7 @@ export default function AuthLayout() {
           </header>
 
           <div className="signin-content">
-            {still ? <div key={viewKey} className="auth-view">{view}</div> : <AnimatePresence mode="wait" initial={false} custom={direction}>
+            <AnimatePresence mode="wait" initial={false} custom={direction}>
               <m.div
                 key={viewKey}
                 className="auth-view"
@@ -201,9 +172,23 @@ export default function AuthLayout() {
                   }
                 }}
               >
-                {view}
+                {viewKey === "sign-in" && (
+                  <SignInPage
+                    demoEmailRequest={demoEmailRequest}
+                    onFormProgress={setFormProgress}
+                  />
+                )}
+                {viewKey === "sign-up" && (
+                  <SignUpPage
+                    selectedAccountType={selectedSignUpType}
+                    onSelectAccountType={setSelectedSignUpType}
+                    onFormProgress={setFormProgress}
+                  />
+                )}
+                {viewKey === "forgot" && <ForgotPasswordPage />}
+                {viewKey === "reset" && <ResetPasswordPage />}
               </m.div>
-            </AnimatePresence>}
+            </AnimatePresence>
           </div>
 
           <AnimatedConstruction

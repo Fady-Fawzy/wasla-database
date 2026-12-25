@@ -27,11 +27,6 @@ html:has(.signin-page) {
   scrollbar-gutter: stable;
 }
 
-/* 100vh on a phone includes the space behind the address bar, which left the page scrolling for nothing. */
-body:has(.signin-page) {
-  min-height: 100svh;
-}
-
 .signin-page ::selection {
   background: #ead2bd;
   color: var(--signin-ink);
@@ -1784,8 +1779,6 @@ html[data-theme="dark"] .sky-material-rack { stroke: #687782; }
   .signin-page {
     --phone-inset: clamp(16px, 5vw, 26px);
     .branding-panel { height: clamp(110px, 19svh, 158px); min-height: 0; }
-    /* Sign-up has more to show, so the photo gives up some height to keep it on one screen. */
-    &[data-auth-mode="sign-up"] .branding-panel { height: clamp(88px, 13svh, 130px); }
     .branding-caption {
       justify-content: flex-end;
       padding: 12px var(--phone-inset) 30px;
@@ -1795,11 +1788,10 @@ html[data-theme="dark"] .sky-material-rack { stroke: #687782; }
     .branding-caption p, .branding-eyebrow, .signin-header .auth-eyebrow { display: none; }
     .signin-panel {
       width: 100%;
-      /* The scene's row takes whatever height the form leaves. */
-      grid-template-rows: auto auto 1fr auto;
+      grid-template-rows: auto auto auto 1fr;
       align-items: start;
       margin-block-start: -17px;
-      padding: 12px var(--phone-inset) 0;
+      padding: 12px var(--phone-inset) max(6px, env(safe-area-inset-bottom));
       border-radius: 18px 18px 0 0;
     }
     .signin-brand {
@@ -1818,40 +1810,17 @@ html[data-theme="dark"] .sky-material-rack { stroke: #687782; }
     .signup-form .signin-header h1 { max-width: none; font-size: clamp(24px, 6.4vw, 30px); }
     .signup-type { gap: 8px; padding: 9px 10px; }
     .signin-header { margin-block-end: 14px; }
-    .form-fields { gap: clamp(12px, 2.1svh, 18px); }
+    .form-fields { gap: 12px; }
     .field-group { gap: 5px; }
     .form-options { margin-block: 3px 6px; }
-    /* A still picture from edge to edge, standing on the footer as its ground. */
-    .construction-scene {
-      align-self: stretch;
-      min-height: 96px;
-      margin-inline: calc(-1 * var(--phone-inset));
-      background: linear-gradient(to top, #eddfcd, transparent 85%);
-    }
-    .construction-svg {
-      position: absolute;
-      inset-block-end: 0;
-      height: min(100%, 220px);
-    }
-    .signin-footer {
-      min-height: 38px;
-      justify-content: center;
-      margin-inline: calc(-1 * var(--phone-inset));
-      padding-block-end: env(safe-area-inset-bottom);
-      border: 0;
-      background: #e4d9c8;
-      font-size: max(11px, var(--text-min, 0px));
-    }
+    .construction-scene { gap: 2px; margin-inline: calc(-0.45 * var(--phone-inset)); }
+    .construction-svg { touch-action: none; }
+    .construction-touch-hint { display: block; text-align: center; margin: 0; color: var(--signin-muted); font-size: max(11px, var(--text-min, 0px)); }
+    .signin-footer { min-height: 32px; justify-content: center; margin-top: 6px; font-size: max(11px, var(--text-min, 0px)); }
   }
 }
 
-/* Same condition as PHONE_QUERY in utils/phone.js. The drawing is wider than its frame (see viewBox). */
-@media (pointer: coarse), (max-width: 820px) {
-  .construction-svg {
-    height: 116px;
-    overflow: visible;
-  }
-}
+.construction-touch-hint { display: none; }
 
 @media (max-width: 600px) and (max-height: 680px) {
   .signin-page {
@@ -1859,7 +1828,6 @@ html[data-theme="dark"] .sky-material-rack { stroke: #687782; }
     .branding-caption { padding-bottom: 25px; }
     .signin-content, .signin-content:has(.signup-form) { padding-block: 10px; }
     .signin-footer { min-height: 26px; }
-    .construction-scene { min-height: 72px; }
   }
 }
 

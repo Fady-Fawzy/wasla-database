@@ -42,6 +42,10 @@
     pointer-events: none;
   }
 
+  .construction-scene .construction-touch-hint {
+    display: none !important;
+  }
+
   .construction-scene * {
     animation: none !important;
   }
