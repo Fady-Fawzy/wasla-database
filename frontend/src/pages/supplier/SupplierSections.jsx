@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ArrowRight, ChevronRight, Coins, FileCheck2, Mail, MessageSquareWarning, PackageCheck, PackageSearch, Plus } from "lucide-react";
 import Conversation, { ContactThreads } from "../../components/Conversation";
-import siteImage from "../../assets/construction-sunset.webp";
+import SitePhoto from "../../components/SitePhoto";
 import { AnimatedNumber, Badge, CellLines, DataTable, DueDate, OpenLink, Panel, Select } from "../../components/DashboardUI";
 import { formatDate, formatDueDate } from "../../utils/dateFormat";
 import { money } from "../admin/operations";
@@ -37,7 +37,7 @@ export function Overview({ account, data, open, pathFor, showHomeActivity }) {
   return (
     <>
       <section className="ws-portal-briefing sp-briefing">
-        <img className="ws-briefing-bg" src={siteImage} width="1280" height="853" alt="" fetchPriority="high" />
+        <SitePhoto className="ws-briefing-bg" photo="sunset" width="1280" height="853" fetchPriority="high" />
         <div className="sp-briefing-copy">
           <span>{account.displayRef} · Approved vendor</span>
           <h1>Welcome, {account.name}</h1>

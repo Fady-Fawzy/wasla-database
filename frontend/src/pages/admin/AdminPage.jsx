@@ -1,11 +1,12 @@
 // This page connects the schema-aligned admin navigation, auth/API gates, overview and local demo state.
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useStill } from "../../hooks/useStill";
 import {
   ArrowRight, Building2, LayoutDashboard, Inbox, Wallet, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Layers3, X,
 } from "lucide-react";
-import sitePhoto from "../../assets/construction-sunset.webp";
+import SitePhoto from "../../components/SitePhoto";
 import WorkspaceGate from "../../components/common/WorkspaceGate";
 import { NestedNotFoundPanel, ProtectedRoute } from "../../components/common/ProtectedRoute";
 import { Dialog, NOTICE_MS, NavMarker, Panel, ReloadErrorBanner, dialogIsClosing, dismissDialog, focusIsElsewhere } from "../../components/DashboardUI";
@@ -84,7 +85,7 @@ function WithSelection({ store, children }) {
 
 function Sidebar({ profile, current, done }) {
   const uid = useId();
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const visible = groups.filter(([group]) => group === "Main" || can(profile, group));
   const currentGroup = visible.find(([, , links]) => links.includes(current))?.[0];
   const [expanded, setExpanded] = useState(currentGroup === "Main" ? null : currentGroup);
@@ -266,7 +267,7 @@ function MobileOverview({ db, profile, records, open, showBrief, jump }) {
     <div className="ad-mobile-overview">
       {showBrief ? (
         <section className="ad-mobile-hero" aria-label="Operations briefing">
-          <img src={sitePhoto} alt="" width="960" height="640" fetchPriority="high" />
+          <SitePhoto photo="sunset" width="960" height="640" fetchPriority="high" />
           <div className="ad-mobile-hero-body">
             <span className="ad-mobile-eyebrow">
               <CalendarDays size={13} aria-hidden="true" />
@@ -350,7 +351,7 @@ function writePreviewRole(key) {
 function AdminWorkspace({ auth, live }) {
   const { pathname } = useLocation();
   const navigate = useNavigate(),
-    reduced = useReducedMotion();
+    reduced = useStill();
   const requestExit = useAccountExit();
   const compact = useSyncExternalStore(subscribeScreen, () => compactScreen.matches);
   // In the dev preview the role picked with "Switch role (dev)" survives a reload or a typed address for

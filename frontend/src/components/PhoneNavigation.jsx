@@ -1,7 +1,7 @@
 // This navigation keeps frequent workspace destinations within reach on phones.
 import { useId } from "react";
 import { NavLink, useLocation } from "react-router";
-import { useReducedMotion } from "motion/react";
+import { useStill } from "../hooks/useStill";
 import { Menu } from "lucide-react";
 import { NavMarker } from "./DashboardUI";
 
@@ -25,7 +25,7 @@ const samePath = (a, b) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
 export default function PhoneNavigation({ items, onMenu, menuOpen }) {
   const markerId = useId() + "-phone-marker";
   const location = useLocation();
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   // As in native iPhone apps, tapping the tab you are already on takes you back to the top of it.
   function backToTop(event, to) {
     if (!samePath(location.pathname, to) || location.search || location.hash) return;

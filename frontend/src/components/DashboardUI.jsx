@@ -2,7 +2,9 @@
 import { isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useStill } from "../hooks/useStill";
+import { prefersStill } from "../utils/phone";
 import { Check, CheckCircle2, ChevronDown, ChevronRight, X } from "lucide-react";
 import { DURATION, EASE_OUT, INSTANT, enter, leave } from "../utils/motion";
 import { useFreshKeys, useSettlingRows } from "../hooks/useSettlingRows";
@@ -29,7 +31,7 @@ export function ReloadErrorBanner({ message, retry, busy = false }) {
 export const NOTICE_MS = 5000;
 
 export function PortalNotice({ message, onDismiss }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   // Parents pass a fresh onDismiss each render; keep the latest in a ref so a re-render does not
   // restart the countdown. Only a new message does.
   const dismissRef = useRef(onDismiss);
@@ -116,7 +118,7 @@ function displayValue(value) {
 }
 
 export function TabButton({ active, layoutId, variant = "underline", onClick, children, className = "" }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   return (
     <button
       type="button"
@@ -767,7 +769,7 @@ export function DueDate({ value, done = false, pastLabel = "Overdue" }) {
 }
 
 export function DataTable({ headers, rows, rowKeys, empty = "No matching records.", settle }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   // A table only listens for dialogs opening and closing while it is holding a row back for one;
   // otherwise every table on the page would re-render (and re-measure each row) on every open and close.
   const [watchDialogs, setWatchDialogs] = useState(false);
@@ -938,7 +940,7 @@ const decimalsOf = (n) => (String(n).split(".")[1] ?? "").length;
 // delta: also show the amount that moved ("−12 t") next to the number while it settles.
 // hold:  keep showing the old value while true (a drawer is open over it), then count once it is visible again.
 export function AnimatedNumber({ value, delta = false, unit = "", suffix = "", hold = false }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const isNumeric = typeof value === "number" && Number.isFinite(value);
   const [display, setDisplay] = useState(value);
   const [trend, setTrend] = useState(null);
@@ -1002,7 +1004,7 @@ export function AnimatedNumber({ value, delta = false, unit = "", suffix = "", h
 // Bars load settled. When progress is recorded, the new stretch of work is marked until it is read,
 // and reaching 100% plays the one completion moment in the product.
 export function Progress({ value, label = "Project completion", instant = false }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const clamped = Math.max(0, Math.min(100, Number(value) || 0));
   const prevRef = useRef(clamped);
   // A live preview (instant) keeps marking the change against the saved value until the form is sent.
@@ -1153,7 +1155,7 @@ export function useAnyDialogOpen(watch = true) {
 const anyDialogOpen = () => dialogStack.length > 0;
 const ignoreDialogs = () => () => {};
 
-const prefersReducedMotion = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+const prefersReducedMotion = prefersStill;
 
 /** +1 when a drawer leaves toward the physical right, -1 toward the left (navigation drawers and RTL flip it). */
 function drawerSide(el) {
@@ -1249,7 +1251,7 @@ export function nudgeInvalidField(field) {
  * sidebar it glides from the page you left to the page you opened.
  */
 export function NavMarker({ id }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   return (
     <m.span
       layoutId={id}
@@ -1265,7 +1267,7 @@ export function NavMarker({ id }) {
  * came from and the new one arrives from the direction you moved, so you always know which way you went.
  */
 export function StepTransition({ stepKey, index, children, className }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const [step, setStep] = useState({ key: stepKey, index, direction: 0 });
   let direction = step.direction;
   if (step.key !== stepKey) {

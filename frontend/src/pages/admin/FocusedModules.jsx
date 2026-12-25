@@ -1,4 +1,5 @@
 // These views keep procurement and communication destinations focused on schema-aligned records.
+import { prefersStill } from "../../utils/phone";
 import { useEffect, useRef, useState } from "react";
 import { Mail, MessageSquareWarning } from "lucide-react";
 import Conversation, { initialsOf } from "../../components/Conversation";
@@ -157,7 +158,7 @@ export function MessageInbox({ db, profile, command, open }) {
       if (!el) return;
       const rect = el.getBoundingClientRect();
       if (rect.top > window.innerHeight * 0.65 || rect.bottom < 0) {
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const reduced = prefersStill();
         el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
       }
     });

@@ -3,13 +3,14 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import LogoIntro from "../../components/auth/LogoIntro";
+import { prefersStill } from "../../utils/phone";
 import AuthLayout from "./AuthLayout";
 
 const INTRO_LAST_SHOWN = "wasla.intro.lastShown";
 const INTRO_INTERVAL = 3 * 60 * 60 * 1000;
 
 function isIntroDue() {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  if (prefersStill()) return false;
 
   try {
     const now = Date.now();

@@ -3,7 +3,8 @@
 // its rows, a summary strip of headline numbers, and usage bars. Kept in one place so their markup stays
 // valid (a button holds only phrasing content, the heading wraps the button) and behaves the same everywhere.
 import { useId, useState } from "react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useStill } from "../hooks/useStill";
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { DURATION, enter, leave } from "../utils/motion";
 
@@ -145,7 +146,7 @@ export function GroupCard({
   className = "",
   children,
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const bodyId = useId();
   // Whether this card opened or closed as part of a burst ("Expand all"), decided when `expanded` changes.
   const [toggle, setToggle] = useState({ expanded, bulk: false });

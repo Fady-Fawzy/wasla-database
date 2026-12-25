@@ -1,7 +1,7 @@
 // Applies the global WASLA light/dark theme across all portals and auth screens. Every visit and every
 // account starts light. Dark comes only from pressing a theme control, and lasts until the tab closes or
-// the user signs out.
-import { isPhone } from "./phone.js";
+// the user signs out. Phones are always light and have no theme control.
+import { isPhone, subscribePhone } from "./phone.js";
 
 const STORAGE_KEY = "wasla.theme";
 const listeners = new Set();
@@ -17,6 +17,7 @@ export function getTheme() {
 }
 
 function savedTheme() {
+  if (isPhone()) return "light";
   try {
     return sessionStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light";
   } catch {
@@ -45,10 +46,10 @@ export function themeOrigin(el) {
 /**
  * @param origin optional { x, y } viewport point (the toggle that was pressed). When given, dark spreads
  *               out from that point and light is the dark closing back into it, so the change is seen
- *               to come from (and return to) the control. Phones and tablets switch at once instead: the
- *               effect copies the whole page twice, which froze phones for up to half a second.
+ *               to come from (and return to) the control.
  */
 export function setTheme(theme, origin) {
+  if (isPhone()) return "light";
   const next = theme === "dark" ? "dark" : "light";
   try {
     sessionStorage.setItem(STORAGE_KEY, next);
@@ -61,14 +62,6 @@ export function setTheme(theme, origin) {
     applyTheme(next);
     for (const listener of listeners) listener();
   };
-  if (isPhone() && typeof document !== "undefined") {
-    // Without this every colour on the page would fade separately, repainting it for many frames.
-    const { classList } = document.documentElement;
-    classList.add("ws-theme-instant");
-    commit();
-    setTimeout(() => classList.remove("ws-theme-instant"), 120);
-    return next;
-  }
   if (
     typeof document !== "undefined" &&
     document.visibilityState === "visible" &&
@@ -134,6 +127,11 @@ export function initTheme() {
   } catch {
     // Nothing to clear when the browser blocks storage.
   }
+  // A window made as narrow as a phone turns light with it, and gets its own choice back when widened.
+  subscribePhone(() => {
+    applyTheme(savedTheme());
+    for (const listener of listeners) listener();
+  });
   return applyTheme(savedTheme());
 }
 

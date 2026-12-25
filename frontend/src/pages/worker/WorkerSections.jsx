@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ArrowRight, CalendarClock, CheckCircle2, ChevronRight, ClipboardCheck, ListChecks, Mail, MessageSquareWarning, Plus } from "lucide-react";
 import Conversation, { ContactThreads } from "../../components/Conversation";
-import siteImage from "../../assets/construction-sunset.webp";
+import SitePhoto from "../../components/SitePhoto";
 import { AnimatedNumber, Badge, DataTable, DueDate, Facts, OpenLink, Panel, Select } from "../../components/DashboardUI";
 import { daysBetweenIsoDates, formatDate, formatDueDate, localIsoDate } from "../../utils/dateFormat";
 import { workerPolicy } from "./workerState";
@@ -34,7 +34,7 @@ export function Overview({ account, data, open, pathFor, showHomeActivity }) {
   return (
     <>
       <section className="ws-portal-briefing wk-briefing">
-        <img className="ws-briefing-bg" src={siteImage} width="1280" height="853" alt="" fetchPriority="high" />
+        <SitePhoto className="ws-briefing-bg" photo="sunset" width="1280" height="853" fetchPriority="high" />
         <div className="wk-briefing-copy">
           <span>{account.displayRef} · Field execution</span>
           <h1>Welcome, {account.name}</h1>

@@ -592,7 +592,6 @@ html:has(.signin-page) {
 }
 
 .construction-scene[data-paused="true"] *,
-.construction-scene[data-resting="true"] *,
 .construction-scene[data-offscreen="true"] * {
   animation-play-state: paused !important;
 }
@@ -1796,7 +1795,7 @@ html[data-theme="dark"] .sky-material-rack { stroke: #687782; }
       border-radius: 18px 18px 0 0;
     }
     .signin-brand {
-      grid-template-columns: 48px minmax(0, 1fr) 44px;
+      grid-template-columns: 48px minmax(0, 1fr);
       align-items: center;
       gap: clamp(6px, 2vw, 12px);
     }

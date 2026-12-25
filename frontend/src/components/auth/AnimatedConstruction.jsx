@@ -6,7 +6,7 @@
 //   night-shift floodlights in Dark mode
 // - Pointer-led rig, quiet architectural detail and a persistent completed handover
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { PHONE_QUERY } from "../../utils/phone";
+import { useIsPhone } from "../../hooks/useStill";
 import { getTheme, setTheme, subscribeTheme, themeOrigin } from "../../utils/theme";
 import { advanceDampedMotion, cinematicEase, getAutoResumeState, getCycleOpacity, getPointerTarget, sampleUnloading } from "./constructionMotion";
 
@@ -135,9 +135,6 @@ function SiteWorker({ bodyRef, clipboard = false }) {
   );
 }
 
-// How long the scene keeps moving on a phone or tablet after it was last touched.
-const TOUCH_AWAKE_MS = 8000;
-
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -181,6 +178,7 @@ function AnimatedConstruction({
   const floodGradId = `${idPrefix}-flood-grad`;
   const poleFloodId = `${idPrefix}-pole-flood`;
 
+  const still = useIsPhone();
   const theme = useSyncExternalStore(subscribeTheme, getTheme, () => "light");
   const isDark = theme === "dark";
   // The new theme comes out of (or goes back into) the sun / moon that was pressed.
@@ -224,7 +222,8 @@ function AnimatedConstruction({
   const [dragging, setDragging] = useState(false);
   const [carryingBeam, setCarryingBeam] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [floors, setFloors] = useState(1);
+  // A still picture shows the finished tower; otherwise the crew builds it from the first floor.
+  const [floors, setFloors] = useState(still ? MAX_FLOORS : 1);
   const [steelStock, setSteelStock] = useState(1);
   const [truckPhase, setTruckPhase] = useState("idle"); // "idle" | "arriving" | "unloading" | "returning"
   const [sparkPos, setSparkPos] = useState({ key: 0, x: SITE_DROP_X, y: PODIUM_TOP_Y - FLOOR_HEIGHT });
@@ -248,7 +247,7 @@ function AnimatedConstruction({
     driftY: 0,
     driftTargetX: 0,
     driftTargetY: 0,
-    floors: 1,
+    floors: still ? MAX_FLOORS : 1,
     steelStock: 1,
     carryingBeam: false,
     elapsed: 0,
@@ -455,6 +454,11 @@ function AnimatedConstruction({
   useEffect(() => {
     const sim = simRef.current;
     syncDomFromSim(sim);
+    // Phones show the scene as a still picture. The site fades out between towers, so make sure it stays.
+    if (still) {
+      if (siteRef.current) siteRef.current.style.opacity = "1";
+      return undefined;
+    }
 
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reducedMotion = motionQuery.matches;
@@ -465,15 +469,10 @@ function AnimatedConstruction({
     let lastTs = performance.now();
     let running = false;
     let onScreen = true;
-    // On phones and tablets the scene is still until it is touched: redrawing it took over half of a phone's
-    // main thread for as long as the sign-in page was open.
-    let resting = false;
-    let restTimer = 0;
-
-    // The loop runs only while the scene is visible, awake and not paused; it stops itself otherwise, so a
+    // The loop runs only while the scene is visible and not paused; it stops itself otherwise, so a
     // paused or scrolled-away scene costs no frames at all. (Hidden tabs already get no frames.)
     const start = () => {
-      if (running || sim.paused || resting || !onScreen) return;
+      if (running || sim.paused || !onScreen) return;
       running = true;
       lastTs = performance.now();
       rafId = window.requestAnimationFrame(step);
@@ -481,7 +480,7 @@ function AnimatedConstruction({
     resumeLoopRef.current = start;
 
     const step = (now) => {
-      if (sim.paused || resting || !onScreen) {
+      if (sim.paused || !onScreen) {
         running = false;
         return;
       }
@@ -899,46 +898,15 @@ function AnimatedConstruction({
       : null;
     if (observer) observer.observe(scene);
 
-    const phoneQuery = window.matchMedia(PHONE_QUERY);
-    const setResting = (next) => {
-      resting = next;
-      if (scene) {
-        if (next) scene.dataset.resting = "true";
-        else delete scene.dataset.resting;
-      }
-      start();
-    };
-    const restWhenIdle = () => {
-      // Let a drag or a beam on its way down finish first.
-      if (sim.dragging || sim.manualAction !== "idle") restTimer = window.setTimeout(restWhenIdle, 1000);
-      else setResting(true);
-    };
-    const wake = () => {
-      if (!phoneQuery.matches) return;
-      window.clearTimeout(restTimer);
-      restTimer = window.setTimeout(restWhenIdle, TOUCH_AWAKE_MS);
-      setResting(false);
-    };
-    const onDeviceChange = () => {
-      window.clearTimeout(restTimer);
-      setResting(phoneQuery.matches);
-    };
-    const wakeEvents = ["pointerdown", "pointermove", "keydown"];
-    for (const type of wakeEvents) scene?.addEventListener(type, wake);
-    phoneQuery.addEventListener("change", onDeviceChange);
-
-    setResting(phoneQuery.matches);
+    start();
     return () => {
-      window.clearTimeout(restTimer);
-      for (const type of wakeEvents) scene?.removeEventListener(type, wake);
-      phoneQuery.removeEventListener("change", onDeviceChange);
       window.cancelAnimationFrame(rafId);
       running = false;
       resumeLoopRef.current = () => {};
       observer?.disconnect();
       motionQuery.removeEventListener("change", onMotionChange);
     };
-  }, []);
+  }, [still]);
 
   const activeRole = SITE_ROLES.find((r) => r.id === activeRoleId) ?? null;
   const isComplete = floors >= MAX_FLOORS;
@@ -1182,6 +1150,7 @@ function AnimatedConstruction({
   return (
     <section
       ref={sceneRef}
+      inert={still}
       className="construction-scene"
       role="group"
       tabIndex={0}

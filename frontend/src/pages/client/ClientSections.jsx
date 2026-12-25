@@ -8,7 +8,7 @@ import {
 import Conversation, { ContactThreads } from "../../components/Conversation";
 import ActionList from "../../components/ActionList";
 export { Conversation };
-import siteImage from "../../assets/construction-planning.webp";
+import SitePhoto from "../../components/SitePhoto";
 import { AnimatedNumber, Badge, DataTable, DueDate, EmptyRecords, OpenLink, Panel, Progress, Select, TabButton } from "../../components/DashboardUI";
 import { formatDate, formatDateTime, formatDueDate, toIsoDatePart } from "../../utils/dateFormat";
 import { money } from "../admin/operations";
@@ -151,7 +151,7 @@ export function Overview({ account, data, open, pathFor, showHomeActivity = true
           <Button onClick={() => open("requestForm")}><Plus size={18} aria-hidden="true" /> Submit new request</Button>
         </div>
         <div className="cl-site-photo">
-          <img src={siteImage} width="960" height="640" alt="" fetchPriority="high" />
+          <SitePhoto photo="planning" width="960" height="640" fetchPriority="high" />
           {nextVisit && (
             <button type="button" className="cl-next-visit" onClick={() => open("inspections", nextVisit.id)}>
               <CalendarDays size={20} aria-hidden="true" />

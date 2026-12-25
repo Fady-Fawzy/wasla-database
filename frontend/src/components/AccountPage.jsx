@@ -180,7 +180,7 @@ function AccountSettings({ model, base, search }) {
   }
   return <div className="acct-sheet acct-settings">
     <section><h2>Workspace preferences</h2>
-      <label className="acct-toggle">
+      <label className="acct-toggle acct-toggle--theme">
         <span>
           <strong className="acct-toggle-title"><Moon size={15} aria-hidden="true" /> Dark mode</strong>
           <small>Switch every WASLA page and portal to a dark charcoal palette.</small>

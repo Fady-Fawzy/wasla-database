@@ -1,6 +1,7 @@
 // This panel renders schema-aligned operational charts without fabricated surplus or reservation metrics.
 import { useId, useMemo, useState } from "react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useStill } from "../../hooks/useStill";
 import { BarChart3 } from "lucide-react";
 import { EASE_OUT, staggerDelay } from "../../utils/motion";
 import { tasks as defaultTasks } from "./demoData";
@@ -38,7 +39,7 @@ const LIST_NAMES = {
 };
 
 function ReportChart({ name, rows }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const isPercent = name.includes("(%)");
   const max = isPercent ? 100 : Math.max(1, ...rows.map(([, value]) => value));
   const rtl = document.documentElement.dir === "rtl";
@@ -128,7 +129,7 @@ function buildSeries(db, profile, topic) {
 
 export default function Reports({ db, profile = null, title = "Management reports", downloadable = false }) {
   const tabGroupId = useId();
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const [topic, setTopic] = useState("Projects & staff");
   // Material reports only for the admin types that handle materials.
   const topics = ["Projects & staff", ...(!profile || can(profile, "Inventory") ? ["Materials"] : []), "Finance"];

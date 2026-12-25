@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import Conversation, { ContactThreads } from "../../components/Conversation";
 import ActionList from "../../components/ActionList";
-import siteImage from "../../assets/construction-planning.webp";
+import SitePhoto from "../../components/SitePhoto";
 import { AnimatedNumber, Badge, DataTable, DueDate, EmptyRecords, OpenLink, Panel, Progress, Select, TabButton } from "../../components/DashboardUI";
 import { formatDate, localIsoDate, toIsoDatePart } from "../../utils/dateFormat";
 import EngineerSiteStock from "./EngineerSiteStock";
@@ -99,7 +99,7 @@ export function Overview({ account, data, open, pathFor, showHomeActivity = true
   return (
     <>
       <section className="ws-portal-briefing en-briefing">
-        <img className="ws-briefing-bg" src={siteImage} width="960" height="640" alt="" fetchPriority="high" />
+        <SitePhoto className="ws-briefing-bg" photo="planning" width="960" height="640" fetchPriority="high" />
         <div className="en-briefing-copy">
           <span>{account.specialization} engineer · Field portal</span>
           <h1>Welcome, {account.name}</h1>

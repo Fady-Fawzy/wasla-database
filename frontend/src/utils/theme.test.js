@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PHONE_QUERY } from "./phone.js";
 import { getTheme, initTheme, resetTheme, setTheme, subscribeTheme } from "./theme.js";
 
 function memoryStorage(initial = {}) {
@@ -11,12 +12,13 @@ function memoryStorage(initial = {}) {
   };
 }
 
-function openTab({ local = memoryStorage(), session = memoryStorage() } = {}) {
+function openTab({ local = memoryStorage(), session = memoryStorage(), phone = false } = {}) {
   globalThis.localStorage = local;
   globalThis.sessionStorage = session;
   // The device asks for dark: the site must not follow it.
-  globalThis.window = { matchMedia: () => ({ matches: true }) };
-  globalThis.document = { documentElement: { dataset: {}, style: {}, classList: { add() {}, remove() {} } }, querySelector: () => null, visibilityState: "visible" };
+  const matches = (query) => query === "(prefers-color-scheme: dark)" || (phone && query === PHONE_QUERY);
+  globalThis.window = { matchMedia: (query) => ({ matches: matches(query), addEventListener() {}, removeEventListener() {} }) };
+  globalThis.document = { documentElement: { dataset: {}, style: {} }, querySelector: () => null, visibilityState: "visible" };
   return { local, session };
 }
 
@@ -37,6 +39,15 @@ test("dark comes from the control, survives a reload in the same tab, and not a 
   assert.equal(initTheme(), "dark");
   openTab({ local });
   assert.equal(initTheme(), "light");
+});
+
+test("a phone is always light, whatever was chosen or saved", () => {
+  const { session } = openTab({ session: memoryStorage({ "wasla.theme": "dark" }), phone: true });
+  assert.equal(initTheme(), "light");
+  assert.equal(setTheme("dark"), "light");
+  assert.equal(getTheme(), "light");
+  // The choice belongs to the wide window, which gets it back.
+  assert.equal(session.getItem("wasla.theme"), "dark");
 });
 
 test("signing out returns to light for the next account", () => {

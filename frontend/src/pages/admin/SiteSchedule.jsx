@@ -1,6 +1,7 @@
 // This panel shows the site tasks from ProjectTask that need attention this week.
 import { useId, useState } from "react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useStill } from "../../hooks/useStill";
 import { EASE_OUT } from "../../utils/motion";
 import { ArrowUpRight, CalendarDays } from "lucide-react";
 import { TabButton } from "../../components/DashboardUI";
@@ -10,7 +11,7 @@ import { dateText, overdue, siteName } from "./operations";
 
 export default function SiteSchedule({ db, open }) {
   const tabGroupId = useId();
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const today = day();
   const end = day(6);
   const taskList = db.tasks ?? defaultTasks;

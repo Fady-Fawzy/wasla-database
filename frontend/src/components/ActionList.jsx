@@ -2,7 +2,8 @@
 // An item that gets done in a drawer stays in place with its new status until the drawer closes,
 // then leaves and the items below move up, so the person sees their action land.
 import { useEffect, useState } from "react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useStill } from "../hooks/useStill";
 import { ChevronRight } from "lucide-react";
 import { AllClear, Badge, useAnyDialogOpen } from "./DashboardUI";
 import { useJustCleared, useSettlingRows } from "../hooks/useSettlingRows";
@@ -14,7 +15,7 @@ import { DURATION, INSTANT, enter, leave } from "../utils/motion";
  * statusOf:   (record) → the status shown on a completed entry
  */
 export default function ActionList({ id, className, iconClassName, items, open, resolvedOf, statusOf, empty }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   // Dialogs are only watched while an entry is being held back for one, like DataTable.
   const [watchDialogs, setWatchDialogs] = useState(false);
   const dialogOpen = useAnyDialogOpen(watchDialogs);

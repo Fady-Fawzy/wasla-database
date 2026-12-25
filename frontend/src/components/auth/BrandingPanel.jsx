@@ -1,18 +1,18 @@
 import { AnimatePresence, m } from "motion/react";
 import { EASE_IN, EASE_OUT } from "../../utils/motion";
-import constructionSite from "../../assets/construction-sunset.webp";
-import planningDesk from "../../assets/construction-planning.webp";
+import { useIsPhone } from "../../hooks/useStill";
+import SitePhoto from "../SitePhoto";
 
 const panels = {
   "sign-in": {
-    image: constructionSite,
+    photo: "sunset",
     eyebrow: "Returning workspace",
     title: "Back on site.",
     description: "Pick up where you left off with your projects, materials and team.",
     tag: "Live projects · Field coordination",
   },
   "sign-up": {
-    image: planningDesk,
+    photo: "planning",
     eyebrow: "New account & careers",
     title: "Build with WASLA.",
     description: "Submit project requests or register as a verified material supplier.",
@@ -42,12 +42,14 @@ const captionLine = {
 };
 
 function BrandingPanel({ mode }) {
+  const phone = useIsPhone();
   const { eyebrow, title, description, tag } = panels[mode];
   return (
     <figure className="branding-panel" data-mode={mode}>
       <div className="branding-photo" aria-hidden="true">
-        {Object.entries(panels).map(([name, { image }]) => (
-          <img key={name} src={image} alt="" data-mode={name} data-active={name === mode} />
+        {/* Both are there for the cross-fade; phones don't fade, so they download only the one on show. */}
+        {Object.entries(panels).map(([name, { photo }]) => (
+          (!phone || name === mode) && <SitePhoto key={name} photo={photo} data-mode={name} data-active={name === mode} />
         ))}
       </div>
       <figcaption className="branding-caption">

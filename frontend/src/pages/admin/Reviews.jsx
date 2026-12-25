@@ -1,7 +1,8 @@
 // This panel brings the schema-aligned admin approval queues into one review list.
 import { useSearchParams } from "react-router";
 import { useEffect, useId, useState } from "react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useStill } from "../../hooks/useStill";
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -74,7 +75,7 @@ export function ReviewQueue({ records, open, compact = false }) {
   const last = Math.max(0, Math.ceil(rows.length / limit) - 1);
   const current = Math.min(page, last);
   const start = current * limit;
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   // Dialogs are only watched while a decided request is being held in place for one.
   const [watchDialogs, setWatchDialogs] = useState(false);
   const dialogOpen = useAnyDialogOpen(watchDialogs);

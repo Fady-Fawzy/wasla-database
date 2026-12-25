@@ -77,7 +77,7 @@ Clients, suppliers, engineers and workers can sign up. A client can start right 
 - **Automatic material movement.** The system compares open requests with warehouse stock and with materials left on closed projects, then suggests what to move. An administrator approves or rejects. [How it works](docs/Material-Movement/DESIGN.md)
 - **Management reports.** Count, minimum, average, maximum and total for budgets, durations, salaries, payments and prices, with reports on projects, engineers, suppliers and materials. They run as database functions and can be downloaded.
 - **Purchasing from start to finish.** Company material request, competing supplier offers, purchase order, delivery and payment.
-- **Works on a phone.** Tables turn into cards and the menu moves to the bottom of the screen. There is a dark mode too.
+- **Works on a phone.** Tables turn into cards and the menu moves to the bottom of the screen. Computers also have a dark mode.
 
 ## Database
 

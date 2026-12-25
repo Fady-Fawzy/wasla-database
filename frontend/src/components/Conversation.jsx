@@ -1,6 +1,7 @@
 // This conversation view renders counterparty message threads with a Messenger-style layout and required SQL message subjects.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
+import { useStill } from "../hooks/useStill";
 import { EASE_OUT, staggerDelay } from "../utils/motion";
 import { Mail, SendHorizontal, Sparkles } from "lucide-react";
 import { Panel, Select, TabButton, nudgeInvalidField } from "./DashboardUI";
@@ -76,7 +77,7 @@ export function ContactThreads({
 }
 
 export default function Conversation({ thread, apply, extra, feedbackCopy = "Message recorded." }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const filterGroupId = useId();
   const defaultSubject = String(thread.title ?? thread.subject ?? "General inquiry").slice(0, 255);
   const [subject, setSubject] = useState(defaultSubject);

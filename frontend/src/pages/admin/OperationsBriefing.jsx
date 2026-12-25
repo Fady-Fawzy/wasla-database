@@ -1,7 +1,8 @@
 // The morning briefing connects the review queue with a selected site's progress.
 import { useState } from "react";
 import { Link } from "react-router";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useStill } from "../../hooks/useStill";
 import { DURATION, enter, leave } from "../../utils/motion";
 import {
   ArrowRight,
@@ -12,7 +13,7 @@ import {
   ChevronRight,
   MapPin,
 } from "lucide-react";
-import sitePhoto from "../../assets/construction-sunset.webp";
+import SitePhoto from "../../components/SitePhoto";
 import { Progress } from "../../components/DashboardUI";
 import { day, tasks as defaultTasks } from "./demoData";
 import { can, dateText, money, pending } from "./operations";
@@ -26,7 +27,7 @@ const briefVariants = {
 };
 
 function ProjectBrief({ projects, taskList, open }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const [selected, setSelected] = useState(0);
   const [direction, setDirection] = useState(1);
   const [expanded, setExpanded] = useState(false);
@@ -132,7 +133,7 @@ export default function OperationsBriefing({ db, profile, records, jump, open })
   const payments = records.filter((r) => r.kind === "payment" && pending(r));
   return (
     <div className="ad-briefing">
-      <img src={sitePhoto} alt="" width="960" height="640" fetchPriority="high" />
+      <SitePhoto photo="sunset" width="960" height="640" fetchPriority="high" />
       <div className="ad-brief-intro">
         <div className="ad-brief-dateline">
           <CalendarDays size={14} aria-hidden="true" />

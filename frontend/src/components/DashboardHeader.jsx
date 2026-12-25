@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "react-router";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
+import { useStill } from "../hooks/useStill";
 import { EASE_OUT } from "../utils/motion";
 import { Bell, ChevronDown, ChevronRight, Mail, Menu, Moon, Search, Sun, X } from "lucide-react";
 import { useAccountExit } from "../hooks/useAccountExit";
@@ -12,7 +13,7 @@ import "./DashboardHeader.css";
 
 function QuickThemeToggle() {
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getTheme);
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const isDark = theme === "dark";
   return (
     <button

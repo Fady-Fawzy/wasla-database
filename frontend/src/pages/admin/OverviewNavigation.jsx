@@ -1,4 +1,5 @@
 // These shortcuts keep the current overview section within reach.
+import { prefersStill } from "../../utils/phone";
 import { useEffect, useState } from "react";
 import { ListTree } from "lucide-react";
 import { Select } from "../../components/DashboardUI";
@@ -58,7 +59,7 @@ export default function OverviewNavigation({ profile }) {
             window.location.hash = nextId;
             const el = document.getElementById(nextId);
             if (el) {
-              const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+              const reduced = prefersStill();
               el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
               el.focus({ preventScroll: true });
             }

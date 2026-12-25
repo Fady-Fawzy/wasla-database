@@ -7,11 +7,48 @@
  * - Phones get shorter distances and durations, and no endless decorative loops.
  * The JavaScript twin of these values lives in src/utils/motion.js. */
 
-/* Set by utils/theme.js while a phone or tablet changes theme, so the new colours land in one paint. */
-html.ws-theme-instant *,
-html.ws-theme-instant *::before,
-html.ws-theme-instant *::after {
-  transition: none !important;
+/* Phones: nothing moves, fades or blurs, and there is no theme control. Keep the condition the same as
+   PHONE_QUERY in utils/phone.js. Animations finish at once instead of being removed, because closing a
+   dialog waits for one to end. */
+@media (pointer: coarse), (max-width: 820px) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Progress still has to look like progress. */
+  .signin-spinner,
+  .ws-gate[data-kind="loading"] .ws-gate-card::after {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .auth-theme-toggle,
+  .ws-theme-toggle,
+  .acct-toggle--theme {
+    display: none !important;
+  }
+
+  /* The sign-in scene is a still picture. */
+  .construction-scene {
+    pointer-events: none;
+  }
+
+  .construction-scene .construction-touch-hint {
+    display: none !important;
+  }
+
+  .construction-scene * {
+    animation: none !important;
+  }
 }
 
 :root {
