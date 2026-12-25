@@ -1,7 +1,7 @@
-// Provides the forgot-password notice and reset-password screens connected to WASLA auth contracts.
+// Provides the forgot-password and reset-password screens connected to WASLA auth contracts.
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, Clock3, Loader2, LockKeyhole } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, LockKeyhole, Mail } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { FIELD_LIMITS } from "../../services/schema/waslaSchema";
 import PasswordToggle from "../../components/auth/PasswordToggle";
@@ -15,27 +15,135 @@ function isExpiredOrInvalidTokenError(error) {
 }
 
 export function ForgotPasswordPage() {
+  const auth = useAuth();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState(null);
+  const [sentTo, setSentTo] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const emailRef = useRef(null);
+  const sentHeadingRef = useRef(null);
+
+  useEffect(() => {
+    if (sentTo) sentHeadingRef.current?.focus();
+  }, [sentTo]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (isSubmitting) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !emailRef.current?.validity.valid) {
+      setError(cleanEmail ? "Enter a valid email address." : "Enter your email address.");
+      setNotice(null);
+      emailRef.current?.focus();
+      return;
+    }
+    setError("");
+    setNotice(null);
+    setIsSubmitting(true);
+    try {
+      await auth.requestPasswordRecovery(cleanEmail);
+      setSentTo(cleanEmail);
+    } catch (problem) {
+      setNotice({
+        type: problem?.isPendingBackend || problem?.code === "EMAIL_NOT_CONFIGURED" ? "info" : "error",
+        message: problem?.message || "Unable to send the email. Please try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  if (sentTo) {
+    return (
+      <div className="login-form">
+        <header className="signin-header">
+          <h1 id="forgot-heading" tabIndex={-1} ref={sentHeadingRef}>Check your email</h1>
+          <p>
+            If <strong>{sentTo}</strong> has an active WASLA account, a link to choose a new password is on its way. It works once, for 30 minutes.
+          </p>
+        </header>
+        <p className="signin-notice signin-notice--info">Nothing after a few minutes? Look in your spam folder, or check the address and try again.</p>
+        <div className="auth-recovery-stack">
+          <Link className="signin-button auth-link-button" to="/">
+            Back to sign in
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="auth-recovery-foot">
+          <button type="button" className="forgot-link auth-back-link" onClick={() => setSentTo("")}>Use another email</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="login-form">
+    <form className="login-form" onSubmit={handleSubmit} noValidate>
       <header className="signin-header">
         <h1 id="forgot-heading" tabIndex={-1}>Forgot password</h1>
-        <p>Self-service password recovery is planned for a future update and is not available yet.</p>
+        <p>Enter your account's email and we'll send you a link to choose a new password.</p>
       </header>
 
-      <p className="signin-notice signin-notice--info" role="status" aria-live="polite" style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-        <Clock3 size={18} aria-hidden="true" style={{ flex: "none", marginTop: "2px" }} />
-        <span>
-          This feature is coming soon. If you cannot access your account, please contact WASLA Administration for assistance. Once signed in, you can reset your password anytime from Settings.
-        </span>
-      </p>
+      <div className="form-fields">
+        <div className="field-group">
+          <label htmlFor="forgot-email">Email address</label>
+          <div className={`input-shell${error ? " has-error" : ""}`}>
+            <Mail size={18} aria-hidden="true" />
+            <input
+              ref={emailRef}
+              id="forgot-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              maxLength={FIELD_LIMITS.Uemail}
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setError("");
+                setNotice(null);
+              }}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "forgot-email-error" : undefined}
+              disabled={isSubmitting}
+              required
+            />
+          </div>
+          {error && <p id="forgot-email-error" className="field-error" role="alert">{error}</p>}
+        </div>
+      </div>
 
       <div className="auth-recovery-stack">
-        <Link className="signin-button auth-link-button" to="/">
-          <ArrowLeft size={18} aria-hidden="true" />
+        <button type="submit" className="signin-button" disabled={isSubmitting}>
+          {isSubmitting ? (
+            <>
+              <Loader2 size={18} className="signin-spinner" aria-hidden="true" />
+              Sending link...
+            </>
+          ) : (
+            <>
+              Send reset link
+              <ArrowRight size={18} aria-hidden="true" />
+            </>
+          )}
+        </button>
+      </div>
+
+      <p
+        className={`signin-notice${notice ? ` signin-notice--${notice.type}` : ""}`}
+        role={notice?.type === "error" ? "alert" : "status"}
+        aria-live={notice?.type === "error" ? "assertive" : "polite"}
+      >
+        {notice?.message || ""}
+      </p>
+
+      <div className="auth-recovery-foot">
+        <Link className="forgot-link auth-back-link" to="/">
+          <ArrowLeft size={16} aria-hidden="true" />
           Back to sign in
         </Link>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -76,13 +184,19 @@ export function ResetPasswordPage() {
         <header className="signin-header">
           <h1 id="reset-heading" tabIndex={-1}>Reset link unavailable</h1>
           <p>
-            This password reset link is missing, invalid, or has expired. Contact WASLA Administration for help with your account.
+            This password reset link is incomplete, has expired or was already used. You can ask for a new one.
           </p>
         </header>
 
         <div className="auth-recovery-stack">
-          <Link className="signin-button auth-link-button" to="/">
-            <ArrowLeft size={18} aria-hidden="true" />
+          <Link className="signin-button auth-link-button" to="/auth/forgot-password">
+            Send a new link
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="auth-recovery-foot">
+          <Link className="forgot-link auth-back-link" to="/">
+            <ArrowLeft size={16} aria-hidden="true" />
             Back to sign in
           </Link>
         </div>

@@ -75,6 +75,13 @@ const envSchema = z.object({
   SESSION_ABSOLUTE_SECONDS: z.coerce.number().int().min(300).max(2_592_000).default(43_200),
   /** Absolute lifetime when "Remember me" is ticked (default 30 days). */
   REMEMBER_ME_SECONDS: z.coerce.number().int().min(300).max(7_776_000).default(2_592_000),
+  /** Resend API key for password reset emails. Without it, password recovery answers 503. */
+  RESEND_API_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
+  /** Sender of those emails; its domain must be verified in Resend. */
+  EMAIL_FROM: z.string().trim().min(3).default("WASLA <no-reply@wasla.lol>"),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

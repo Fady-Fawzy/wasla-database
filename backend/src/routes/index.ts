@@ -24,6 +24,7 @@ import { createAccountsRouter } from "../modules/users/accounts.routes.js";
 import { createWorkRequestsRouter } from "../modules/work-requests/work-requests.routes.js";
 import { createWorkersRouter } from "../modules/workers/workers.routes.js";
 import { createWorkspaceRouter } from "../modules/workspace/workspace.routes.js";
+import type { Mailer } from "../shared/email/mailer.js";
 import { NotImplementedError } from "../shared/errors/app-error.js";
 
 export interface RootRouterDeps {
@@ -31,12 +32,13 @@ export interface RootRouterDeps {
   /** Lazily resolves the database so building the app (e.g. for /health tests) opens no connection. */
   getDb: () => Database;
   signInLimiter?: SignInLimiter;
+  mailer?: Mailer | null;
 }
 
 /**
  * Root composition router: GET /health (plain-text liveness) plus the /api/v1 domain routers.
  */
-export function createRootRouter({ env, getDb, signInLimiter }: RootRouterDeps): Router {
+export function createRootRouter({ env, getDb, signInLimiter, mailer }: RootRouterDeps): Router {
   const router = Router();
 
   router.get("/health", (_req, res) => {
@@ -45,7 +47,7 @@ export function createRootRouter({ env, getDb, signInLimiter }: RootRouterDeps):
 
   const api = Router();
   api.use(requireTrustedOrigin(env.ALLOWED_ORIGINS));
-  api.use("/auth", createAuthRouter({ env, getDb, limiter: signInLimiter }));
+  api.use("/auth", createAuthRouter({ env, getDb, limiter: signInLimiter, mailer }));
   api.use("/accounts", createAccountsRouter({ getDb }));
   api.use("/work-requests", createWorkRequestsRouter({ getDb }));
   api.use("/projects", createProjectsRouter({ getDb }));

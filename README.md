@@ -70,7 +70,7 @@ flowchart LR
 | **Supplier** | Offers prices on material requests and delivers the accepted orders |
 | **Worker** | Sees the assigned task and messages the supervisor |
 
-Clients, suppliers, engineers and workers can sign up. A client can start right away; for the others, an administrator approves the account before its first sign-in.
+Clients, suppliers, engineers and workers can sign up. A client can start right away; for the others, an administrator approves the account before its first sign-in. A forgotten password is reset through a link sent by email.
 
 ### Highlights
 

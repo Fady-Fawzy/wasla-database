@@ -8,6 +8,7 @@ import { createLogger } from "./config/logger.js";
 import { createErrorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import type { SignInLimiter } from "./modules/auth/rate-limit.js";
+import type { Mailer } from "./shared/email/mailer.js";
 import { createRootRouter } from "./routes/index.js";
 import { resolveTraceId } from "./shared/utils/trace-id.js";
 
@@ -17,6 +18,7 @@ export interface CreateAppOptions {
   /** Database accessor; defaults to the shared pool built from DATABASE_URL on first use. */
   getDb?: () => Database;
   signInLimiter?: SignInLimiter;
+  mailer?: Mailer | null;
   configureRoutes?: (app: Express) => void;
 }
 
@@ -62,6 +64,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       env,
       getDb: options.getDb ?? (() => getDatabase(env)),
       signInLimiter: options.signInLimiter,
+      mailer: options.mailer,
     }),
   );
 

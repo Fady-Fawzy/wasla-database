@@ -44,6 +44,13 @@ export const changePasswordBody = z
     path: ["newPassword"],
   });
 
+export const forgotPasswordBody = z.strictObject({ email: emailField });
+
+export const resetPasswordBody = z.strictObject({
+  token: z.string().trim().min(1, "The reset link is incomplete.").max(200, "The reset link is invalid."),
+  password: newPasswordField,
+});
+
 // .strict() rejects unknown keys such as `type: "Applicant"` or `clientType` (unsupported in the schema).
 export const registerClientBody = z
   .object({

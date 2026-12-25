@@ -7,4 +7,4 @@ Sign-in, sign-up, sessions, profile and password. Routes are in `auth.routes.ts`
 - **Passwords:** hashed with scrypt. An unknown email takes as long as a wrong password. Failed sign-ins are limited to 10 per IP and email every 15 minutes.
 - **Change password:** `PATCH /me/password`, for every user. The current session stays signed in and the others are revoked.
 - **Roles:** `requireAuth` reads the account again on every request, `requireRole` limits a route to some roles, and `requireTrustedOrigin` rejects requests from other sites.
-- **Not available:** recovering a forgotten password, which needs an email service.
+- **Forgot password:** `POST /forgot-password` emails a link through Resend to an `Active` account, and answers the same for an unknown email. `POST /reset-password` sets the new password and signs the account out everywhere. The link is signed with the current password hash, so it works once, for about 30 minutes, and needs no table. Without `RESEND_API_KEY` it answers `503 EMAIL_NOT_CONFIGURED`.

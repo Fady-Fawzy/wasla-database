@@ -1,17 +1,20 @@
 import { sql } from "drizzle-orm";
 import pino from "pino";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
 import { createDatabase, type Database } from "../../src/config/database.js";
 import { parseEnv } from "../../src/config/env.js";
 import { hashPassword } from "../../src/modules/auth/password.js";
 import { SignInLimiter } from "../../src/modules/auth/rate-limit.js";
+import { createMailer, type EmailMessage, type Mailer } from "../../src/shared/email/mailer.js";
 import { createAccount, updateOwnPassword } from "../../src/modules/users/account-repository.js";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL?.trim();
 const ORIGIN = "http://localhost:5173";
 const PASSWORD = "Password1234";
+// Password hashing is slow on purpose, and most of these tests hash several times.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe.skipIf(!testDatabaseUrl)("auth & authorization (PostgreSQL integration)", () => {
   let db: Database;
@@ -271,6 +274,99 @@ describe.skipIf(!testDatabaseUrl)("auth & authorization (PostgreSQL integration)
     const userId = await seedAdmin();
     await expect(updateOwnPassword(db, userId, "stale-hash", "next-hash")).rejects.toMatchObject({ status: 409, code: "PASSWORD_CHANGED" });
     await signedIn("admin@wasla.test");
+  });
+
+  describe("forgot password", () => {
+    const SECRET = "test-reset-secret";
+    let sent: EmailMessage[];
+    let mail: ReturnType<typeof createApp>;
+    const withMailer = (mailer: Mailer | null, key: string | undefined = SECRET) =>
+      createApp({
+        env: parseEnv({ NODE_ENV: "test", ALLOWED_ORIGINS: `${ORIGIN},https://wasla.test`, RESEND_API_KEY: key }),
+        logger: pino({ level: "silent" }), getDb: () => db, signInLimiter: new SignInLimiter(3), mailer,
+      });
+    const forgot = (email: string, on = mail, origin = ORIGIN) =>
+      request(on).post("/api/v1/auth/forgot-password").set("Origin", origin).send({ email });
+    const reset = (token: string, password = "BrandNew12345") =>
+      request(mail).post("/api/v1/auth/reset-password").set("Origin", ORIGIN).send({ token, password });
+    const tokenIn = (message: EmailMessage) => new URL(/https?:\S+/.exec(message.text)![0]).searchParams.get("token")!;
+
+    beforeEach(() => {
+      sent = [];
+      mail = withMailer({ send: async (message) => void sent.push(message) });
+    });
+
+    it("emails a link that sets a new password once and signs the account out everywhere", async () => {
+      await seedAdmin();
+      const oldSession = await signedIn("admin@wasla.test");
+      expect((await forgot("Admin@Wasla.test")).body).toEqual({ accepted: true });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.to).toBe("admin@wasla.test");
+      expect(sent[0]!.text).toContain(`${ORIGIN}/auth/reset-password?token=`);
+      const token = tokenIn(sent[0]!);
+
+      expect((await reset(token, "short")).status).toBe(422);
+      expect((await reset(token)).status).toBe(200);
+      expect((await oldSession.get("/api/v1/auth/me")).status).toBe(401);
+      const signIn = (password: string) => request(app).post("/api/v1/auth/sign-in").set("Origin", ORIGIN).send({ email: "admin@wasla.test", password });
+      expect((await signIn("BrandNew12345")).status).toBe(200);
+      expect((await signIn(PASSWORD)).status).toBe(401);
+
+      const again = await reset(token, "Another123456");
+      expect(again.status).toBe(410);
+      expect(again.body.code).toBe("INVALID_RESET_TOKEN");
+    });
+
+    it("answers the same for an unknown email, and emails neither it nor an account that can't sign in", async () => {
+      await createAccount(db, { name: "Waiting", email: "waiting@wasla.test", phone: null, passwordHash: await hashPassword(PASSWORD), status: "Pending" }, { role: "Worker", salary: 0, skills: null, availability: true });
+      for (const email of ["nobody@wasla.test", "waiting@wasla.test"]) {
+        const res = await forgot(email);
+        expect([res.status, res.body]).toEqual([200, { accepted: true }]);
+      }
+      expect(sent).toHaveLength(0);
+    });
+
+    it("refuses a changed, foreign or malformed token", async () => {
+      await seedAdmin();
+      await seedAdmin("other@wasla.test");
+      await forgot("admin@wasla.test");
+      const token = tokenIn(sent[0]!);
+      const [, expires, signature] = token.split(".");
+      for (const bad of [`2.${expires}.${signature}`, `1.zzzzzzzzz.${signature}`, `1.${expires}.${"A".repeat(43)}`, "junk", "1.1.1"]) {
+        expect((await reset(bad)).status).toBe(410);
+      }
+      await signedIn("admin@wasla.test");
+      await signedIn("other@wasla.test");
+    });
+
+    it("lets only one of two simultaneous uses of a link through", async () => {
+      await seedAdmin();
+      await forgot("admin@wasla.test");
+      const token = tokenIn(sent[0]!);
+      const results = await Promise.all([reset(token, "FirstPass12345"), reset(token, "SecondPass12345")]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 410]);
+    });
+
+    it("builds the link from an allowed origin, never from the Host header", async () => {
+      await seedAdmin();
+      await request(mail).post("/api/v1/auth/forgot-password").set("Host", "evil.example").send({ email: "admin@wasla.test" });
+      await forgot("admin@wasla.test", mail, "https://wasla.test");
+      expect(sent.map((m) => new URL(/https?:\S+/.exec(m.text)![0]).origin)).toEqual([ORIGIN, "https://wasla.test"]);
+      expect((await forgot("admin@wasla.test", mail, "https://evil.example")).status).toBe(403);
+    });
+
+    it("limits how often one visitor can ask, and says so when email is off or fails", async () => {
+      await seedAdmin();
+      for (let i = 0; i < 3; i++) expect((await forgot("admin@wasla.test")).status).toBe(200);
+      expect((await forgot("admin@wasla.test")).status).toBe(429);
+
+      const off = await forgot("admin@wasla.test", withMailer(null));
+      expect([off.status, off.body.code]).toEqual([503, "EMAIL_NOT_CONFIGURED"]);
+      const env = parseEnv({ NODE_ENV: "test", RESEND_API_KEY: SECRET });
+      const failing = withMailer(createMailer(env, async () => new Response(JSON.stringify({ name: "validation_error" }), { status: 403 })));
+      const failed = await forgot("admin@wasla.test", failing);
+      expect([failed.status, failed.body.code]).toEqual([503, "EMAIL_NOT_SENT"]);
+    });
   });
 
   it("rejects a session whose password has changed", async () => {

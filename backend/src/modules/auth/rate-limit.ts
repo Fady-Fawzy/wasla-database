@@ -19,7 +19,7 @@ export class SignInLimiter {
   }
 
   /** Throws 429 if this ip+email has used up its failed attempts. `ip` may also be a fixed scope name. */
-  assertAllowed(ip: string, email: string): void {
+  assertAllowed(ip: string, email: string, what = "failed password attempts"): void {
     const key = this.key(ip, email);
     const entry = this.failures.get(key);
     if (!entry) return;
@@ -33,7 +33,7 @@ export class SignInLimiter {
       throw new AppError({
         status: 429,
         title: "Too Many Attempts",
-        detail: `Too many failed password attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+        detail: `Too many ${what}. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
         code: "TOO_MANY_ATTEMPTS",
       });
     }
